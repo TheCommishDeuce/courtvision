@@ -115,7 +115,18 @@ fail tests even when the project environment passes. `PYTHON_BIN` configures
 remote virtualenv creation and does not select the local test interpreter.
 
 ```bash
-REMOTE_HOST=root@192.168.0.122 REMOTE_DIR=/opt/courtvision ./deploy/deploy.sh
+REMOTE_HOST=root@192.168.1.121 REMOTE_DIR=/opt/courtvision ./deploy/deploy.sh
+```
+
+When this machine cannot SSH into the host, `--bundle` runs the same checks and
+build, then writes one self-contained script (`courtvision-release-<sha>.sh`,
+gitignored) holding the release. Run it on the host as root over your own SSH
+session; it syncs with the same exclusions, then installs, restarts and
+smoke-tests exactly as the SSH path does (`deploy/install.sh`):
+
+```bash
+./deploy/deploy.sh --bundle
+ssh root@192.168.1.121 'bash -s' < courtvision-release-<sha>.sh
 ```
 
 Production ownership rules:

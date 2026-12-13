@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -50,6 +50,22 @@ describe('App routes', () => {
     renderApp('/records');
     const links = await screen.findAllByRole('link', { name: 'Records' });
     expect(links[0]).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('survives in-app navigation when scrollTo returns a Promise', async () => {
+    // Current Chromium returns a Promise from window.scrollTo; ScrollToTop
+    // once returned it from its effect, so React called it as a cleanup on
+    // the next navigation and the whole app unmounted to a blank page.
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation((() => Promise.resolve()) as never);
+    try {
+      renderApp('/nowhere');
+      await screen.findByText('That address isn’t part of courtvision');
+      fireEvent.click(screen.getByRole('link', { name: 'About the data' }));
+      expect(await screen.findByRole('heading', { level: 1, name: 'About the data' })).toBeInTheDocument();
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    } finally {
+      scrollTo.mockRestore();
+    }
   });
 
   it('answers unknown addresses with a not-found page', async () => {

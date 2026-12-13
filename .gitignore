@@ -39,3 +39,6 @@ fix_keys.py
 compare_remote_scraper.sh
 fix_remote_config.sh
 smithery.yaml
+
+# Release bundles written by deploy/deploy.sh --bundle
+courtvision-release-*.sh

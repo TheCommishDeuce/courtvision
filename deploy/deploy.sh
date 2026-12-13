@@ -2,7 +2,10 @@
 #
 # Ship the committed HEAD of main to the CourtVision host.
 #
-#   deploy/deploy.sh              build, verify, deploy, smoke-test
+#   deploy/deploy.sh              build, verify, deploy over SSH, smoke-test
+#   deploy/deploy.sh --bundle     build, verify, write one self-contained release
+#                                 script to run on the host yourself:
+#                                   ssh root@192.168.1.121 'bash -s' < courtvision-release-<sha>.sh
 #   deploy/deploy.sh --dry-run    everything local, stop before touching remote
 #   deploy/deploy.sh --skip-checks  skip the local preflight (CI already ran it)
 #
@@ -11,20 +14,24 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REMOTE_HOST="${REMOTE_HOST:-root@192.168.0.122}"
+REMOTE_HOST="${REMOTE_HOST:-root@192.168.1.121}"
 REMOTE_DIR="${REMOTE_DIR:-/opt/courtvision}"
 SERVICE_NAME="${SERVICE_NAME:-courtvision}"
 PYTHON_BIN="${PYTHON_BIN:-python3.12}"
 BASE_URL="${BASE_URL:-http://127.0.0.1:8010}"
 HEALTH_URL="${HEALTH_URL:-$BASE_URL/api/health}"
 
+BUNDLE_DIR="${BUNDLE_DIR:-$ROOT}"
+
 DRY_RUN=0
 SKIP_CHECKS=0
+BUNDLE=0
 for arg in "$@"; do
     case "$arg" in
         --dry-run)     DRY_RUN=1 ;;
         --skip-checks) SKIP_CHECKS=1 ;;
-        -h|--help)     sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --bundle)      BUNDLE=1 ;;
+        -h|--help)     sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -101,7 +108,7 @@ fi
 
 step "Staging the release"
 STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
+trap 'rm -rf "$STAGE" "$STAGE.tar.gz"' EXIT
 git archive HEAD | tar -x -C "$STAGE"
 mkdir -p "$STAGE/frontend"
 cp -R "$ROOT/frontend/dist" "$STAGE/frontend/dist"
@@ -110,6 +117,75 @@ echo "Staged $(find "$STAGE" -type f | wc -l | tr -d ' ') files."
 if [ "$DRY_RUN" -eq 1 ]; then
     step "Dry run complete — nothing was sent to ${REMOTE_HOST}"
     echo "Release verified and staged at $STAGE (removed on exit)."
+    exit 0
+fi
+
+# ── Bundle: one script that unpacks and installs the release on the host ───
+#
+# For a host this machine cannot SSH into: the operator pipes the script into
+# `bash -s` over their own SSH session. Everything runs inside main(), which
+# bash parses whole before running, so nothing it starts can read the rest of
+# the script from stdin.
+
+if [ "$BUNDLE" -eq 1 ]; then
+    step "Writing the release bundle"
+    SHA="$(git rev-parse --short HEAD)"
+    BUNDLE_FILE="$BUNDLE_DIR/courtvision-release-$SHA.sh"
+    tar -czf "$STAGE.tar.gz" -C "$STAGE" .
+    {
+        printf '#!/usr/bin/env bash\n'
+        printf '# CourtVision release %s — %s\n' "$SHA" "$(git log -1 --pretty=%s)"
+        printf "# Run on the host as root:  ssh root@HOST 'bash -s' < %s\n" "$(basename "$BUNDLE_FILE")"
+        printf 'set -euo pipefail\n'
+        printf 'main() {\n'
+        printf 'RELEASE=%q\n' "$SHA"
+        printf 'REMOTE_DIR=%q; SERVICE_NAME=%q; PYTHON_BIN=%q; HEALTH_URL=%q; BASE_URL=%q\n' \
+            "$REMOTE_DIR" "$SERVICE_NAME" "$PYTHON_BIN" "$HEALTH_URL" "$BASE_URL"
+        printf 'PAYLOAD_SHA256=%q\n' "$(sha256sum "$STAGE.tar.gz" | cut -d' ' -f1)"
+        cat <<'HEADER'
+fail() { echo "courtvision deploy: $1" >&2; exit 1; }
+[ "$(id -u)" -eq 0 ] || fail "run as root (it restarts $SERVICE_NAME and owns $REMOTE_DIR)"
+for tool in rsync tar base64 sha256sum curl systemctl; do
+    command -v "$tool" >/dev/null || fail "$tool is not installed"
+done
+[ -d "$REMOTE_DIR" ] || fail "$REMOTE_DIR does not exist on $(hostname)"
+systemctl cat "$SERVICE_NAME" >/dev/null 2>&1 || fail "no systemd unit named $SERVICE_NAME on $(hostname)"
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+base64 -d > "$WORK/release.tar.gz" <<'COURTVISION_PAYLOAD'
+HEADER
+        base64 -w 76 "$STAGE.tar.gz"
+        cat <<'FOOTER'
+COURTVISION_PAYLOAD
+echo "$PAYLOAD_SHA256  $WORK/release.tar.gz" | sha256sum --check --quiet \
+    || fail "payload is corrupt (checksum mismatch)"
+mkdir "$WORK/release"
+tar -xzf "$WORK/release.tar.gz" -C "$WORK/release"
+
+echo "==> Syncing release $RELEASE into $REMOTE_DIR on $(hostname)"
+# Production secrets and data are server-owned and must survive every deploy.
+rsync -a --delete \
+    --exclude ".env" \
+    --exclude "data/" \
+    --exclude "venv/" \
+    "$WORK/release/" "$REMOTE_DIR/"
+
+echo "==> Installing dependencies and restarting $SERVICE_NAME"
+bash "$REMOTE_DIR/deploy/install.sh" "$REMOTE_DIR" "$SERVICE_NAME" "$PYTHON_BIN" "$HEALTH_URL" "$BASE_URL"
+echo "==> Release $RELEASE is live"
+}
+main "$@" < /dev/null
+FOOTER
+    } > "$BUNDLE_FILE"
+    rm -f "$STAGE.tar.gz"
+    chmod +x "$BUNDLE_FILE"
+
+    step "Release bundle ready"
+    echo "$BUNDLE_FILE ($(du -h "$BUNDLE_FILE" | cut -f1))"
+    echo
+    echo "Deploy it with:"
+    printf "    ssh %s 'bash -s' < %q\n" "$REMOTE_HOST" "$BUNDLE_FILE"
     exit 0
 fi
 
@@ -123,67 +199,10 @@ rsync -az --delete \
     --exclude "venv/" \
     "$STAGE/" "${REMOTE_HOST}:${REMOTE_DIR}/"
 
-# ── Install, restart, verify ────────────────────────────────────────────────
+# ── Install, restart, verify (deploy/install.sh, from the release) ─────────
 
 step "Installing dependencies and restarting ${SERVICE_NAME}"
 ssh "$REMOTE_HOST" bash -s -- \
-    "$REMOTE_DIR" "$SERVICE_NAME" "$PYTHON_BIN" "$HEALTH_URL" "$BASE_URL" <<'REMOTE'
-set -euo pipefail
-REMOTE_DIR="$1"; SERVICE_NAME="$2"; PYTHON_BIN="$3"; HEALTH_URL="$4"; BASE_URL="$5"
-
-cd "$REMOTE_DIR"
-if [ ! -x venv/bin/python ]; then
-    "$PYTHON_BIN" -m venv venv
-fi
-venv/bin/python -m pip install --upgrade pip
-venv/bin/python -m pip install -r requirements.txt
-systemctl restart "$SERVICE_NAME"
-
-# --- Liveness -------------------------------------------------------------
-ready=0
-for _ in $(seq 1 30); do
-    if curl --fail --silent "$HEALTH_URL" >/dev/null; then ready=1; break; fi
-    sleep 1
-done
-if [ "$ready" -ne 1 ]; then
-    echo 'Service did not become ready within 30 seconds.' >&2
-    systemctl --no-pager --full status "$SERVICE_NAME" >&2 || true
-    journalctl -u "$SERVICE_NAME" -n 100 --no-pager >&2 || true
-    exit 1
-fi
-
-# --- Smoke tests ----------------------------------------------------------
-# The dashboard API is gated: it needs the client header plus a browser-ish
-# source, which is what these two headers stand in for.
-GATE=(-H 'X-CourtVision-Client: dashboard' -H 'Sec-Fetch-Site: same-origin')
-fail() { echo "SMOKE FAIL: $1" >&2; journalctl -u "$SERVICE_NAME" -n 60 --no-pager >&2 || true; exit 1; }
-
-# 1. The SPA is actually being served (i.e. frontend/dist landed).
-curl --fail --silent "$BASE_URL/" | grep -q '<div id="root">' \
-    || fail 'the SPA index was not served — check frontend/dist synced'
-
-# 2. A core data endpoint answers.
-curl --fail --silent "${GATE[@]}" "$BASE_URL/api/meta/stats" | grep -q 'total_matches' \
-    || fail '/api/meta/stats did not return data'
-
-# 3. The ad-hoc SQL endpoint is live...
-curl --fail --silent "${GATE[@]}" "$BASE_URL/api/query/schema" | grep -q 'matches_main' \
-    || fail '/api/query/schema did not list the exposed relations'
-
-# 4. ...runs a SELECT...
-curl --fail --silent "${GATE[@]}" -H 'Content-Type: application/json' \
-    -d '{"sql":"SELECT 1 AS ok","limit":1}' "$BASE_URL/api/query" | grep -q '"ok"' \
-    || fail '/api/query could not run a trivial SELECT'
-
-# 5. ...and still refuses anything that is not one. A 400 here is the pass
-#    condition: if this ever returns 2xx in production, stop the deploy.
-code=$(curl --silent --output /dev/null --write-out '%{http_code}' "${GATE[@]}" \
-    -H 'Content-Type: application/json' \
-    -d '{"sql":"DROP TABLE players"}' "$BASE_URL/api/query")
-[ "$code" = "400" ] || fail "/api/query accepted a non-SELECT statement (HTTP $code)"
-
-echo 'Smoke tests passed.'
-systemctl --no-pager --full status "$SERVICE_NAME"
-REMOTE
+    "$REMOTE_DIR" "$SERVICE_NAME" "$PYTHON_BIN" "$HEALTH_URL" "$BASE_URL" < "$STAGE/deploy/install.sh"
 
 step "Deployment complete"
