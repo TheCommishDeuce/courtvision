@@ -13,8 +13,34 @@ cd "$REMOTE_DIR"
 if [ ! -x venv/bin/python ]; then
     "$PYTHON_BIN" -m venv venv
 fi
-venv/bin/python -m pip install --upgrade pip
-venv/bin/python -m pip install -r requirements.txt
+# --- Dependencies -----------------------------------------------------------
+# A venv made by uv has no pip: install with uv when it is there, otherwise
+# bootstrap pip into the venv.
+# Non-interactive SSH sessions often lack ~/.local/bin on PATH, so look there too.
+UV_PATHS="${UV_PATHS-/root/.local/bin/uv /root/.cargo/bin/uv /usr/local/bin/uv}"
+find_uv() {
+    command -v uv && return
+    for candidate in $UV_PATHS; do
+        [ -x "$candidate" ] && { echo "$candidate"; return; }
+    done
+    return 1
+}
+if venv/bin/python -m pip --version >/dev/null 2>&1; then
+    venv/bin/python -m pip install --upgrade pip
+    venv/bin/python -m pip install -r requirements.txt
+elif UV="$(find_uv)"; then
+    echo "venv has no pip; installing with $UV"
+    "$UV" pip install --python venv/bin/python -r requirements.txt
+elif venv/bin/python -m ensurepip --upgrade; then
+    venv/bin/python -m pip install --upgrade pip
+    venv/bin/python -m pip install -r requirements.txt
+else
+    echo "venv/bin/python has no pip, uv was not found, and ensurepip failed." >&2
+    echo "Install uv, or recreate the venv: rm -rf $REMOTE_DIR/venv (the next deploy rebuilds it)." >&2
+    exit 1
+fi
+# --- end dependencies ---
+
 systemctl restart "$SERVICE_NAME"
 
 # --- Liveness -------------------------------------------------------------
