@@ -12,6 +12,7 @@ import pytest
 from fastapi import HTTPException
 
 from api.routers import query as q
+from db.connection import get_db
 
 
 @pytest.fixture()
@@ -132,3 +133,34 @@ def test_configuration_is_locked(con):
 
 def test_exposed_relations_match_the_documented_set():
     assert q.EXPOSED_RELATIONS == ("matches_main", "player_match_view", "h2h_view", "players")
+
+
+def test_database_file_cannot_be_written_even_unwrapped(con):
+    # The file is attached READ_ONLY: this holds below the subquery wrap too.
+    for sql in ("CREATE TABLE tennis.main.evil (a INT)", "INSERT INTO players VALUES ('x')",
+                "DROP TABLE players", "DETACH tennis"):
+        with pytest.raises(duckdb.Error):
+            con.execute(sql)
+    assert con.execute("SELECT count(*) FROM players").fetchone() == (1,)
+
+
+def test_overlapping_lab_connections_do_not_interfere(con):
+    # The Lab fires its schema request and its first query together. Both used
+    # to share one DuckDB instance with every API connection, so the second
+    # Lab connection's SETs hit the first one's lock (HTTP 500), and API
+    # connections opened meanwhile were locked down too.
+    api_con = get_db(read_only=True)
+    second = q.open_hardened()
+    try:
+        _, rows = run(second, "SELECT count(*) FROM matches_main")
+        assert rows == [(2,)]
+        _, rows = run(con, "SELECT count(*) FROM players")
+        assert rows == [(1,)]
+        with pytest.raises(duckdb.Error):
+            second.execute("SET enable_external_access=true")
+        assert api_con.execute(
+            "SELECT current_setting('lock_configuration'), current_setting('enable_external_access')"
+        ).fetchone() == (False, True)
+    finally:
+        second.close()
+        api_con.close()
