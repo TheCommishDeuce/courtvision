@@ -3,8 +3,8 @@
 This is the one endpoint that runs SQL the caller wrote, so the defences are
 layered and each one is independently sufficient to stop a whole class of abuse:
 
-1. **Read-only connection.** Opened with ``read_only=True``, so nothing can
-   write to the database file.
+1. **Read-only attachment.** The database file is attached ``READ_ONLY`` to a
+   private in-memory DuckDB instance, so nothing can write to it.
 2. **External access disabled, then locked.** ``enable_external_access=false``
    blocks ``read_csv`` on local paths, ``COPY … TO`` writes, ``ATTACH`` of other
    databases, and httpfs exfiltration. ``lock_configuration=true`` is applied
@@ -35,7 +35,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from db.connection import get_db as open_db
+from db.connection import db_path, db_threads
 
 router = APIRouter()
 
@@ -70,10 +70,32 @@ class QueryResponse(BaseModel):
     elapsed_ms: int
 
 
+# Catalog name of the attached file, as when the file itself was opened.
+LAB_CATALOG = "tennis"
+
+
 def open_hardened() -> duckdb.DuckDBPyConnection:
-    """Open a read-only connection locked down for untrusted SQL."""
-    con = open_db(read_only=True)
+    """Open a connection locked down for untrusted SQL.
+
+    Each one is its own in-memory DuckDB instance with the database file
+    attached read-only. Connections to the same file in one process share a
+    single instance, and settings belong to the instance: locking it here
+    made the next Lab request's ``SET`` fail (HTTP 500 when two overlapped)
+    and locked every API connection open at the time.
+    """
+    target = db_path().resolve()
+    con = duckdb.connect(
+        ":memory:",
+        config={
+            "threads": str(db_threads()),
+            # Spill beside the database file, as a connection to the file would.
+            "temp_directory": f"{target}.tmp",
+        },
+    )
     try:
+        quoted = str(target).replace("'", "''")
+        con.execute(f"ATTACH '{quoted}' AS {LAB_CATALOG} (READ_ONLY)")
+        con.execute(f"USE {LAB_CATALOG}")
         con.execute("SET enable_external_access=false")
         con.execute("SET allow_community_extensions=false")
         con.execute("SET autoinstall_known_extensions=false")
