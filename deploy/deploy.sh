@@ -2,10 +2,11 @@
 #
 # Ship the committed HEAD of main to the CourtVision host.
 #
-#   deploy/deploy.sh              build, verify, deploy over SSH, smoke-test
-#   deploy/deploy.sh --bundle     build, verify, write one self-contained release
-#                                 script to run on the host yourself:
-#                                   ssh root@192.168.1.121 'bash -s' < courtvision-release-<sha>.sh
+#   deploy/deploy.sh              build, verify, scp the release to the host, run it
+#   deploy/deploy.sh --bundle     build, verify, write the release script to copy
+#                                 and run on the host yourself:
+#                                   scp courtvision-release-<sha>.sh root@192.168.1.121:/tmp/
+#                                   ssh root@192.168.1.121 'bash /tmp/courtvision-release-<sha>.sh'
 #   deploy/deploy.sh --dry-run    everything local, stop before touching remote
 #   deploy/deploy.sh --skip-checks  skip the local preflight (CI already ran it)
 #
@@ -108,7 +109,7 @@ fi
 
 step "Staging the release"
 STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE" "$STAGE.tar.gz"' EXIT
+trap 'rm -rf "$STAGE" "$STAGE.tar.gz" "$STAGE.out"' EXIT
 git archive HEAD | tar -x -C "$STAGE"
 mkdir -p "$STAGE/frontend"
 cp -R "$ROOT/frontend/dist" "$STAGE/frontend/dist"
@@ -120,32 +121,40 @@ if [ "$DRY_RUN" -eq 1 ]; then
     exit 0
 fi
 
-# ── Bundle: one script that unpacks and installs the release on the host ───
+# ── Release script: the release plus the steps that install it ─────────────
 #
-# For a host this machine cannot SSH into: the operator pipes the script into
-# `bash -s` over their own SSH session. Everything runs inside main(), which
-# bash parses whole before running, so nothing it starts can read the rest of
-# the script from stdin.
+# One file carries the staged release as a checksummed payload. It is copied
+# to the host with scp and run there as root, by this script or by the
+# operator (--bundle). Everything runs inside main(), which bash parses whole
+# before running, so it also works piped into `ssh HOST 'bash -s'`.
 
+step "Writing the release script"
+SHA="$(git rev-parse --short HEAD)"
 if [ "$BUNDLE" -eq 1 ]; then
-    step "Writing the release bundle"
-    SHA="$(git rev-parse --short HEAD)"
-    BUNDLE_FILE="$BUNDLE_DIR/courtvision-release-$SHA.sh"
-    tar -czf "$STAGE.tar.gz" -C "$STAGE" .
-    {
-        printf '#!/usr/bin/env bash\n'
-        printf '# CourtVision release %s — %s\n' "$SHA" "$(git log -1 --pretty=%s)"
-        printf "# Run on the host as root:  ssh root@HOST 'bash -s' < %s\n" "$(basename "$BUNDLE_FILE")"
-        printf 'set -euo pipefail\n'
-        printf 'main() {\n'
-        printf 'RELEASE=%q\n' "$SHA"
-        printf 'REMOTE_DIR=%q; SERVICE_NAME=%q; PYTHON_BIN=%q; HEALTH_URL=%q; BASE_URL=%q\n' \
-            "$REMOTE_DIR" "$SERVICE_NAME" "$PYTHON_BIN" "$HEALTH_URL" "$BASE_URL"
-        printf 'PAYLOAD_SHA256=%q\n' "$(sha256sum "$STAGE.tar.gz" | cut -d' ' -f1)"
-        cat <<'HEADER'
+    OUT_DIR="$BUNDLE_DIR"
+else
+    OUT_DIR="$STAGE.out"
+    mkdir -p "$OUT_DIR"
+fi
+BUNDLE_NAME="courtvision-release-$SHA.sh"
+BUNDLE_FILE="$OUT_DIR/$BUNDLE_NAME"
+tar -czf "$STAGE.tar.gz" -C "$STAGE" .
+{
+    printf '#!/usr/bin/env bash\n'
+    printf '# CourtVision release %s — %s\n' "$SHA" "$(git log -1 --pretty=%s)"
+    printf '# Run on the host as root:\n'
+    printf '#   scp %s root@HOST:/tmp/\n' "$BUNDLE_NAME"
+    printf "#   ssh root@HOST 'bash /tmp/%s'\n" "$BUNDLE_NAME"
+    printf 'set -euo pipefail\n'
+    printf 'main() {\n'
+    printf 'RELEASE=%q\n' "$SHA"
+    printf 'REMOTE_DIR=%q; SERVICE_NAME=%q; PYTHON_BIN=%q; HEALTH_URL=%q; BASE_URL=%q\n' \
+        "$REMOTE_DIR" "$SERVICE_NAME" "$PYTHON_BIN" "$HEALTH_URL" "$BASE_URL"
+    printf 'PAYLOAD_SHA256=%q\n' "$(sha256sum "$STAGE.tar.gz" | cut -d' ' -f1)"
+    cat <<'HEADER'
 fail() { echo "courtvision deploy: $1" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || fail "run as root (it restarts $SERVICE_NAME and owns $REMOTE_DIR)"
-for tool in rsync tar base64 sha256sum curl systemctl; do
+for tool in tar base64 sha256sum find sort comm cp curl systemctl; do
     command -v "$tool" >/dev/null || fail "$tool is not installed"
 done
 [ -d "$REMOTE_DIR" ] || fail "$REMOTE_DIR does not exist on $(hostname)"
@@ -155,21 +164,26 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 base64 -d > "$WORK/release.tar.gz" <<'COURTVISION_PAYLOAD'
 HEADER
-        base64 -w 76 "$STAGE.tar.gz"
-        cat <<'FOOTER'
+    base64 -w 76 "$STAGE.tar.gz"
+    cat <<'FOOTER'
 COURTVISION_PAYLOAD
 echo "$PAYLOAD_SHA256  $WORK/release.tar.gz" | sha256sum --check --quiet \
     || fail "payload is corrupt (checksum mismatch)"
 mkdir "$WORK/release"
 tar -xzf "$WORK/release.tar.gz" -C "$WORK/release"
 
-echo "==> Syncing release $RELEASE into $REMOTE_DIR on $(hostname)"
-# Production secrets and data are server-owned and must survive every deploy.
-rsync -a --delete \
-    --exclude ".env" \
-    --exclude "data/" \
-    --exclude "venv/" \
-    "$WORK/release/" "$REMOTE_DIR/"
+echo "==> Copying release $RELEASE into $REMOTE_DIR on $(hostname)"
+# Production secrets and data are server-owned: .env, data/ and venv/ are
+# never copied over and never deleted.
+rm -rf "$WORK/release/.env" "$WORK/release/data" "$WORK/release/venv"
+list() { (cd "$1" && find . -mindepth 1 \( -path ./.env -o -path ./data -o -path ./venv \) -prune -o -print | LC_ALL=C sort); }
+list "$WORK/release" > "$WORK/release.list"
+cp -a "$WORK/release/." "$REMOTE_DIR/"
+# Then remove what an earlier release left behind that this one does not ship.
+list "$REMOTE_DIR" > "$WORK/installed.list"
+LC_ALL=C comm -13 "$WORK/release.list" "$WORK/installed.list" | while IFS= read -r stale; do
+    rm -rf -- "${REMOTE_DIR:?}/$stale"
+done
 
 echo "==> Installing dependencies and restarting $SERVICE_NAME"
 bash "$REMOTE_DIR/deploy/install.sh" "$REMOTE_DIR" "$SERVICE_NAME" "$PYTHON_BIN" "$HEALTH_URL" "$BASE_URL"
@@ -177,32 +191,28 @@ echo "==> Release $RELEASE is live"
 }
 main "$@" < /dev/null
 FOOTER
-    } > "$BUNDLE_FILE"
-    rm -f "$STAGE.tar.gz"
-    chmod +x "$BUNDLE_FILE"
+} > "$BUNDLE_FILE"
+rm -f "$STAGE.tar.gz"
+chmod +x "$BUNDLE_FILE"
 
-    step "Release bundle ready"
+REMOTE_FILE="/tmp/$BUNDLE_NAME"
+if [ "$BUNDLE" -eq 1 ]; then
+    step "Release script ready"
     echo "$BUNDLE_FILE ($(du -h "$BUNDLE_FILE" | cut -f1))"
     echo
     echo "Deploy it with:"
-    printf "    ssh %s 'bash -s' < %q\n" "$REMOTE_HOST" "$BUNDLE_FILE"
+    printf "    scp %q %s:/tmp/ && ssh %s 'bash %s && rm %s'\n" \
+        "$BUNDLE_FILE" "$REMOTE_HOST" "$REMOTE_HOST" "$REMOTE_FILE" "$REMOTE_FILE"
     exit 0
 fi
 
-# ── Sync ────────────────────────────────────────────────────────────────────
+# ── Copy and run ────────────────────────────────────────────────────────────
 
-step "Syncing to ${REMOTE_HOST}:${REMOTE_DIR}"
-# Production secrets and data are server-owned and must survive every deploy.
-rsync -az --delete \
-    --exclude ".env" \
-    --exclude "data/" \
-    --exclude "venv/" \
-    "$STAGE/" "${REMOTE_HOST}:${REMOTE_DIR}/"
+step "Copying the release to ${REMOTE_HOST}:${REMOTE_FILE}"
+scp -q "$BUNDLE_FILE" "${REMOTE_HOST}:${REMOTE_FILE}"
 
-# ── Install, restart, verify (deploy/install.sh, from the release) ─────────
-
-step "Installing dependencies and restarting ${SERVICE_NAME}"
-ssh "$REMOTE_HOST" bash -s -- \
-    "$REMOTE_DIR" "$SERVICE_NAME" "$PYTHON_BIN" "$HEALTH_URL" "$BASE_URL" < "$STAGE/deploy/install.sh"
+step "Installing on ${REMOTE_HOST} and restarting ${SERVICE_NAME}"
+# On failure the script stays in /tmp on the host, to rerun or inspect.
+ssh "$REMOTE_HOST" "bash $REMOTE_FILE && rm $REMOTE_FILE"
 
 step "Deployment complete"

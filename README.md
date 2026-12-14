@@ -103,9 +103,12 @@ the fully pinned file used by CI and deployment. Regenerate it with:
 - local `HEAD` to exactly match `origin/main`;
 - passing required GitHub checks before merge.
 
-The script builds the frontend, creates an artifact from committed files, syncs
-it to `/opt/courtvision`, installs the pinned Python dependencies, restarts the
-existing systemd service, and waits for `/api/health` to become ready.
+The script builds the frontend and packs the committed files plus the build
+into one release script, `courtvision-release-<sha>.sh`. It copies that to the
+host's `/tmp` with `scp` and runs it there over `ssh`: the release script
+copies itself into `/opt/courtvision` (removing files earlier releases left
+behind), installs the pinned Python dependencies, restarts the existing
+systemd service, waits for `/api/health`, and smoke-tests it (`deploy/install.sh`).
 
 Local backend checks use `PYTHON` when explicitly set, otherwise the project's
 `.venv/bin/python`, falling back to `python3` only when that virtualenv is absent.
@@ -119,15 +122,19 @@ REMOTE_HOST=root@192.168.1.121 REMOTE_DIR=/opt/courtvision ./deploy/deploy.sh
 ```
 
 When this machine cannot SSH into the host, `--bundle` runs the same checks and
-build, then writes one self-contained script (`courtvision-release-<sha>.sh`,
-gitignored) holding the release. Run it on the host as root over your own SSH
-session; it syncs with the same exclusions, then installs, restarts and
-smoke-tests exactly as the SSH path does (`deploy/install.sh`):
+build, writes the release script to the repo root (gitignored), and prints the
+two commands to copy and run it yourself:
 
 ```bash
 ./deploy/deploy.sh --bundle
-ssh root@192.168.1.121 'bash -s' < courtvision-release-<sha>.sh
+scp courtvision-release-<sha>.sh root@192.168.1.121:/tmp/
+ssh root@192.168.1.121 'bash /tmp/courtvision-release-<sha>.sh && rm /tmp/courtvision-release-<sha>.sh'
 ```
+
+Nothing on the host needs to be installed beyond `bash`, coreutils, `tar`,
+`curl` and the service's Python. The release script refuses, changing nothing,
+unless it runs as root and the unit, `/opt/courtvision` and its own checksum
+check out. A failed run leaves the script in `/tmp` to rerun.
 
 Production ownership rules:
 
