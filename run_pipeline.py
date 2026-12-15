@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CLI: python run_pipeline.py
+CLI: python run_pipeline.py [--db PATH]
 
   1. Load all per-player scraper parquets from data/parquet/atp/ + wta/
   2. Deduplicate on unique_match_key
@@ -45,7 +45,10 @@ def _require_player_csvs() -> list[Path]:
 
 
 @click.command()
-def main() -> None:
+@click.option('--db', type=click.Path(dir_okay=False, path_type=Path), default=None,
+              help='Database file to load instead of data/tennis.duckdb, e.g. a '
+                   'staging file to swap in once it is checked.')
+def main(db: Path | None = None) -> None:
     player_csvs = _require_player_csvs()
 
     from pipeline.deduplicator import merge_all_tours_from_parquets
@@ -70,7 +73,7 @@ def main() -> None:
     logger.info('Step 3/3: Loading into DuckDB ...')
     # Prepare files before opening the database. Publish matches and both tours
     # together so a failed insert cannot leave an empty or mixed-generation DB.
-    con = init_duckdb(DB_PATH, SCHEMA_PATH)
+    con = init_duckdb(db or DB_PATH, SCHEMA_PATH)
     try:
         con.execute('BEGIN TRANSACTION')
         try:

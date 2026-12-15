@@ -140,10 +140,28 @@ Production ownership rules:
 
 - `/opt/courtvision/.env` is server-owned and is never deployed.
 - `/opt/courtvision/data/` is server-owned and is never deployed or deleted.
-- The remote cron job owns scraper and pipeline scheduling.
+- Root's crontab on the host owns the schedule; the job it runs,
+  `/opt/courtvision/run_weekly_tasks.sh`, ships with each release (see below).
 - Application deployment does not install or update the active systemd unit.
   `deploy/courtvision.service` is a bootstrap/reference file; copy changes into
   `/etc/systemd/system/` manually when intentionally updating the unit.
+
+### Weekly data refresh
+
+`run_weekly_tasks.sh` scrapes the ranked players, builds the new database in a
+staging file, and renames it over `data/tennis.duckdb`. The site keeps serving
+the old data until then and needs no restart. The old database stays live if
+the scrape brings in almost nothing, the pipeline fails, or either tour would
+lose more than 1% of its matches; if the API stops answering after the swap,
+the previous file is put back. Logs are in `data/logs/`.
+
+A host needs the full history in `data/parquet/atp` and `data/parquet/wta`, not
+just `tennis.duckdb`: the rebuild reads only those files. Check a new host,
+without scraping, with:
+
+```bash
+/opt/courtvision/run_weekly_tasks.sh --skip-scrape
+```
 
 Cloudflare should apply a managed challenge for roughly one minute after an IP
 exceeds approximately 120 requests per minute to `/api/*`, with `/api/health`

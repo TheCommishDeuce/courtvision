@@ -327,8 +327,9 @@ unchanged; old, unsupported DuckDB versions are not worked around.
   Python lock verification are CI-only). Branch protection is external.
 - Health opens the database and runs `SELECT 1`; it does not establish that the
   required tables contain a usable snapshot.
-- `run_pipeline.py` uses a fixed database path while API connections honor
-  `TENNIS_DB`; cron, systemd, Cloudflare rules, and data refresh coordination are
+- `run_pipeline.py` defaults to a fixed database path (`--db` overrides it) while
+  API connections honor `TENNIS_DB`. The weekly refresh job is
+  `run_weekly_tasks.sh`; its crontab entry, systemd and Cloudflare rules are
   managed outside the repository.
 
 **Done when:** rehearse failed-release recovery, verify data readiness without
