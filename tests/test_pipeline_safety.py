@@ -145,6 +145,18 @@ def test_successful_reload_commits_both_tours_and_is_repeatable(pipeline_files) 
             con.execute("SELECT 1")
 
 
+def test_db_option_builds_a_staging_file_and_leaves_the_live_one(pipeline_files, tmp_path: Path) -> None:
+    before = _database_snapshot()
+    staging = tmp_path / "next.duckdb"
+    run_pipeline.main.callback(db=staging)
+    assert _database_snapshot() == before
+    con = pipeline.loader.get_db(read_only=True, path=staging)
+    try:
+        assert con.execute("SELECT count(*) FROM matches_main").fetchone() == (1,)
+    finally:
+        con.close()
+
+
 def test_preparation_failure_does_not_leave_database_open(pipeline_files, monkeypatch: pytest.MonkeyPatch) -> None:
     def fail_to_write(*args, **kwargs):
         raise OSError("disk full")
