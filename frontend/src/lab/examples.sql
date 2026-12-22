@@ -46,7 +46,7 @@ ORDER BY m.date DESC
 -- @teaser: e.g. Serena Williams (605) d. Kontaveit (2), US Open 2022
 SELECT date, tournament, round, winner_name, winner_rank, loser_name, loser_rank, score
 FROM matches_main
-WHERE level = 'G' AND round NOT LIKE 'Q%' AND loser_rank <= 10
+WHERE level = 'G' AND round NOT IN ('Q1', 'Q2', 'Q3', 'Q4') AND loser_rank <= 10
   AND is_upset AND NOT is_walkover
 ORDER BY rank_diff DESC
 LIMIT 50
