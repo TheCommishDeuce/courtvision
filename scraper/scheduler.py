@@ -3,16 +3,18 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import date, datetime, timedelta, timezone
+from typing import Iterable, Optional
 
 import pandas as pd
 
+from scraper.event_rows import NEED_COUNTS, NEED_ROW
 from scraper.config import (
     ATP_PLAYERS_CSV, WTA_PLAYERS_CSV,
     ATP_TOP100_CSV, WTA_TOP100_CSV,
     INCREMENTAL_DAYS_STALE,
     TA_RANKINGS_BASE, USER_AGENT, PROXY_URL,
+    MASTER_PARQUET, PARQUET_EVENTS,
 )
 
 logger = logging.getLogger(__name__)
@@ -167,3 +169,126 @@ def get_single_player_task(name_or_url: str, tour: str) -> ScrapeTask:
     from scraper.parser import normalize_name_for_url
     url_name = normalize_name_for_url(name_or_url) if ' ' in name_or_url else name_or_url
     return ScrapeTask(url_name=url_name, player_name=name_or_url, tour=tour)
+
+
+# ---------------------------------------------------------------------------
+# --mode events: read event pages, then the player pages that complete them
+# ---------------------------------------------------------------------------
+
+def select_cover(matches: Iterable[dict], done: set[str], known: set[str],
+                 limit: Optional[int] = None) -> list[ScrapeTask]:
+    """
+    Pick up to `limit` player pages, the most useful first, so that every
+    match is on at least one of them.
+
+    A match appears on both players' pages, so one side is enough. Matches are
+    taken by need (scraper/event_rows.py), greedily within one: most uncovered
+    matches first (on a single draw: its first-round winners, half the field),
+    and players whose last scrape failed only where no one else can cover a
+    match. Players the checkpoint has never seen are always picked, since their
+    earlier career is missing, but after matches without usable statistics.
+    """
+    matches = list(matches)
+    sides: dict[str, set[int]] = {}
+    names: dict[str, tuple[str, str]] = {}
+    for i, m in enumerate(matches):
+        for url, name in ((m['winner_url'], m['winner_name']), (m['loser_url'], m['loser_name'])):
+            if not url:
+                continue
+            sides.setdefault(url, set()).add(i)
+            names.setdefault(url, (name or url, m['tour']))
+
+    picked: list[str] = []
+    uncovered = set(range(len(matches)))
+
+    def pick(url: str) -> None:
+        picked.append(url)
+        uncovered.difference_update(sides[url])
+
+    def cover(wanted: set[int]) -> None:
+        for pool in (lambda u: u in done or u not in known, lambda u: u in known and u not in done):
+            while remaining := wanted & uncovered:
+                gain = {u: len(sides[u] & remaining) for i in remaining
+                        for u in (matches[i]['winner_url'], matches[i]['loser_url'])
+                        if u and pool(u) and u not in picked}
+                if not gain:
+                    break
+                pick(max(gain, key=lambda u: (gain[u], len(sides[u] & uncovered), u)))
+
+    needs = [m.get('need', NEED_ROW) for m in matches]
+    for need in sorted(set(needs), reverse=True):
+        if need < NEED_COUNTS:
+            break
+        cover({i for i, n in enumerate(needs) if n == need})
+    for url in sides:
+        if url not in known and url not in picked:
+            pick(url)
+    for need in sorted({n for n in needs if n < NEED_COUNTS}, reverse=True):
+        cover({i for i, n in enumerate(needs) if n == need})
+
+    return [ScrapeTask(url_name=url, player_name=names[url][0], tour=names[url][1])
+            for url in picked[:limit]]
+
+
+def get_event_targets(
+    checkpoint,
+    *,
+    max_pages: int,
+    player_pages: Optional[int] = None,
+    seeds: list[tuple[str, str]] = (),
+    today: Optional[date] = None,
+) -> list[ScrapeTask]:
+    """
+    Read new tournament pages and write their matches, then choose the player
+    pages (at most `player_pages`) that fill in what those pages lack. `seeds`
+    are (tour, tourney id) of events to read as well. Raises, after saving what
+    was read, if a season page or every event page failed, so that such a run
+    does not pass for a week without new events.
+    """
+    import asyncio
+    from scraper.event_rows import load_history, write_events
+    from scraper.config import SEMAPHORE_LIMIT
+    from scraper.events import crawl_events
+    from scraper.fetcher import BlockedError, Fetcher
+
+    today = today or date.today()
+    for tour, tourney_id in seeds:
+        checkpoint.register_event(tourney_id, tour)
+    known = load_history(MASTER_PARQUET)
+
+    async def crawl():
+        async with Fetcher(asyncio.Semaphore(SEMAPHORE_LIMIT)) as fetcher:
+            return await crawl_events(checkpoint, fetcher, max_pages=max_pages,
+                                      is_stored=known.has_final, today=today)
+
+    stats = asyncio.run(crawl())
+    write_events(checkpoint, stats.read, PARQUET_EVENTS, known)
+    if stats.blocked:
+        raise BlockedError(f'bot challenge after {len(stats.read)} event pages (their matches are saved)')
+    if stats.unlisted:
+        raise RuntimeError(f'Season page not readable: {", ".join(stats.unlisted)}')
+    if not stats.read and stats.errors:
+        raise RuntimeError(f'None of {stats.fetched} event pages could be read')
+
+    matches = checkpoint.uncovered_matches(today)
+    tasks = select_cover(matches, checkpoint.get_done_set(), checkpoint.get_known_set(), player_pages)
+    logger.info(f'Event targets: {len(tasks)} player pages (limit {player_pages}) '
+                f'for {len(matches)} matches with something missing')
+    return tasks
+
+
+def settle_event_coverage(checkpoint, tasks: list[ScrapeTask], results: list[dict],
+                          today: Optional[date] = None) -> None:
+    """Mark matches the scrape just found; log the ones still missing."""
+    today = today or date.today()
+    found: set[str] = set()
+    for r in results:
+        found |= r.get('match_keys') or set()
+    # Every page tried counts, failed or not, so a match whose players' pages
+    # never show it stops being chased after EVENT_MAX_ATTEMPTS runs.
+    attempted = {t.url_name for t in tasks}
+    covered, missed = checkpoint.settle_matches(today, found, attempted)
+    left = checkpoint.uncovered_matches(today)
+    logger.info(f'Event coverage: {covered} matches covered, {missed} missed, {len(left)} still open')
+    for m in left[:20]:
+        logger.info(f"  open: {m['tourney_id']} {m['round']} {m['winner_name']} d. {m['loser_name']}")

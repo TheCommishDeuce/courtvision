@@ -71,3 +71,11 @@ def test_distinct_players_are_left_alone() -> None:
     out = canonicalize_names(df, preferred_names={"Patrick McEnroe"})
 
     assert set(out["winner_name"]) | set(out["loser_name"]) == {"John McEnroe", "Patrick McEnroe"}
+
+
+def test_rows_without_a_player_name_are_not_loaded(tmp_path: Path) -> None:
+    atp, wta = tmp_path / "atp", tmp_path / "wta"
+    atp.mkdir(); wta.mkdir()
+    _write(atp, "A", [_match("2020-01-06", "R32", "Ana Alfa", ""), _match("2020-01-06", "R16", "Ana Alfa", None),
+                      _match("2020-01-06", "QF", "Ana Alfa", "Bea Beta")])
+    assert merge_all_tours_from_parquets(atp, wta)["round"].tolist() == ["QF"]

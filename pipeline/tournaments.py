@@ -2,8 +2,9 @@
 
 Tennis Abstract names the same event several ways depending on the page and the
 year: "'s-Hertogenbosch", "s Hertogenbosch", "S-Hertogenbosch"; "ATP Stuttgart"
-next to "Stuttgart"; and, for roughly 2007-2015, qualifying stored as its own
-event ("Wimbledon Q", level "Q"). Downstream everything filters on the exact
+next to "Stuttgart"; for roughly 2007-2015, qualifying stored as its own event
+("Wimbledon Q", level "Q"); and a men's Challenger called "Copenhagen
+Challenger" in the week it is played and "Copenhagen CH" afterwards. Downstream everything filters on the exact
 `tournament` string, so each of those split an event's history.
 """
 import logging
@@ -20,6 +21,7 @@ DISPLAY_OVERRIDES = {
 }
 
 _QUALIFYING_SUFFIX = re.compile(r'\s+Q$')
+_CHALLENGER_SUFFIX = re.compile(r'\s+Challenger$')
 _TOUR_PREFIX = re.compile(r'^(?:ATP|WTA)\s+', re.IGNORECASE)
 
 
@@ -37,7 +39,8 @@ def canonicalize_tournaments(df: pd.DataFrame) -> pd.DataFrame:
     A tour prefix ("ATP ") or qualifying suffix (" Q") is only dropped when the
     remainder is an event that already exists on the same tour, so "ATP Cup"
     and "WTA Finals" keep their names. A " Q" event is only folded in when all
-    its rounds are qualifying rounds. The display name for a group is an entry
+    its rounds are qualifying rounds. Men's Challengers always end in " CH", so
+    that an event keeps its name (and URL) once its week is over. The display name for a group is an entry
     in DISPLAY_OVERRIDES, else its most frequent unprefixed spelling.
     """
     if df.empty or 'tournament' not in df.columns:
@@ -45,6 +48,10 @@ def canonicalize_tournaments(df: pd.DataFrame) -> pd.DataFrame:
 
     df = df.copy()
     df['tournament'] = df['tournament'].str.strip().str.replace(r'\s+', ' ', regex=True)
+    challengers = df['tour'].eq('M') & df['level'].eq('C')
+    df.loc[challengers, 'tournament'] = (
+        df.loc[challengers, 'tournament'].str.replace(_CHALLENGER_SUFFIX, ' CH', regex=True)
+    )
     names = df[['tournament', 'tour']].assign(
         is_q_round=df['round'].astype(str).str.startswith('Q'),
         year=df['year'] if 'year' in df.columns else pd.to_datetime(df['date']).dt.year,

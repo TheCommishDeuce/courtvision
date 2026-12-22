@@ -40,6 +40,7 @@ def pipeline_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         "MASTER_DIR": "master",
         "PARQUET_ATP": "atp",
         "PARQUET_WTA": "wta",
+        "PARQUET_EVENTS": "events",
         "ATP_PLAYERS_CSV": "atp.csv",
         "WTA_PLAYERS_CSV": "wta.csv",
     }.items():

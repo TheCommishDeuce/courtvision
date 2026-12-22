@@ -93,7 +93,7 @@ def q_metric_scatter(
                 CAST(SUM(tb_won + tb_lost) AS INTEGER) AS tb_played,
                 ROUND(100.0 * SUM(tb_won) / NULLIF(SUM(tb_won + tb_lost), 0), 1) AS tb_win_pct,
                 ROUND(100.0 * SUM(aces) / NULLIF(SUM(pts), 0), 1) AS ace_pct,
-                ROUND(100.0 * SUM(dfs) / NULLIF(SUM(pts), 0), 1) AS df_pct,
+                ROUND(100.0 * SUM(dfs) / NULLIF(SUM(pts) FILTER (WHERE dfs IS NOT NULL), 0), 1) AS df_pct,
                 ROUND(100.0 * SUM(firsts) / NULLIF(SUM(pts), 0), 1) AS first_in_pct,
                 ROUND(100.0 * SUM(fwon) / NULLIF(SUM(firsts), 0), 1) AS first_win_pct,
                 ROUND(100.0 * SUM(swon) / NULLIF(SUM(pts) - SUM(firsts), 0), 1) AS second_win_pct,

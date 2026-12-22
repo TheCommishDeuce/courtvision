@@ -197,7 +197,8 @@ def _compute_stats_leaders(df: pd.DataFrame) -> dict:
     agg = combined.groupby("player").agg(
         matches=("serve_pts", "size"),
         aces=("aces", "sum"),
-        dfs=("dfs", "sum"),
+        # Unknown for matches read from an event page: leave out, not zero.
+        dfs=("dfs", lambda s: s.sum(min_count=1)),
         firsts=("firsts", "sum"),
         serve_pts=("serve_pts", "sum"),
         sfwon=("sfwon", "sum"),
