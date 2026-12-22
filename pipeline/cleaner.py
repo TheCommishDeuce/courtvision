@@ -36,7 +36,8 @@ def clean_dtypes(df: pd.DataFrame) -> pd.DataFrame:
 
     for col in STRING_COLUMNS:
         if col in df.columns:
-            df[col] = df[col].astype(str).replace('nan', pd.NA)
+            # Missing stays missing: str(None) would store the word "None".
+            df[col] = df[col].astype(str).where(df[col].notna(), pd.NA).replace('nan', pd.NA)
 
     return df
 
