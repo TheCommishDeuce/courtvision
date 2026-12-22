@@ -42,6 +42,14 @@ def con(tmp_path_factory, request):
                    3, 0, 'M', 2025, false, true, 1)"""
     )
     setup.execute(
+        """INSERT INTO matches_main (unique_match_key, date, tournament, level, round, score, winner_name, loser_name,
+               winner_rank, loser_rank, tour, year, is_walkover, is_upset, rank_diff)
+           VALUES ('k2', DATE '2025-05-26', 'Roland Garros', 'G', 'QF', '7-6(6) 6-3', 'Lois Boisson', 'Mirra Andreeva',
+                   361, 6, 'F', 2025, false, true, 355),
+                  ('k3', DATE '2025-05-26', 'Roland Garros', 'G', 'Q1', '6-3 6-3', 'Some Qualifier', 'Top Player',
+                   300, 10, 'F', 2025, false, true, 290)"""
+    )
+    setup.execute(
         "INSERT INTO players (player_id, tour, name, birthdate) VALUES ('1', 'M', 'Carlos Alcaraz', DATE '2006-05-05')"
     )
     setup.close()
@@ -71,3 +79,9 @@ def test_the_comeback_example_finds_the_comeback(con) -> None:
     sql = dict(_examples())["slam-final-comebacks"]
     cur, _ = q._execute(con, q._wrap(q._clean_sql(sql), 10))
     assert [r[2] for r in cur.fetchall()] == ["Carlos Alcaraz"]
+
+
+def test_the_slam_upset_example_keeps_quarterfinals_and_leaves_out_qualifying(con) -> None:
+    sql = dict(_examples())["slam-upsets"]
+    cur, columns = q._execute(con, q._wrap(q._clean_sql(sql), 10))
+    assert [r[columns.index("round")] for r in cur.fetchall()] == ["QF", "F"]
