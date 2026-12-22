@@ -53,6 +53,23 @@ def test_display_prefers_no_dollar_and_word_breaks_and_trims_whitespace() -> Non
     assert set(out["tournament"]) == {"Pune 25K", "W15 Sharm El Sheikh"}
 
 
+def test_mens_challengers_keep_one_name_during_and_after_their_week() -> None:
+    df = _rows(
+        ("Copenhagen CH", "M", 2026, "F", "C"),
+        ("Copenhagen Challenger", "M", 2026, "Q1", "C"),
+        ("Rio De Janeiro CH", "M", 2026, "F", "C"),
+        ("Rio de Janeiro Challenger", "M", 2026, "R32", "C"),
+        ("Guanzate Challenger", "M", 2026, "R32", "C"),      # first seen, no "CH" rows yet
+        ("Challenger Tour Finals", "M", 2015, "F", "C"),
+        ("Largo Challenger", "F", 2000, "F", "50"),          # a women's ITF event's own name
+    )
+    out = canonicalize_tournaments(df)
+    assert out["tournament"].tolist() == [
+        "Copenhagen CH", "Copenhagen CH", "Rio De Janeiro CH", "Rio De Janeiro CH",
+        "Guanzate CH", "Challenger Tour Finals", "Largo Challenger",
+    ]
+
+
 def test_qualifying_event_folds_into_parent_and_takes_its_level() -> None:
     df = _rows(
         ("Wimbledon", "M", 2010, "F", "G"),
