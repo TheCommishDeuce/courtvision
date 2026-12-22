@@ -2,7 +2,8 @@
 """
 CLI: python run_pipeline.py [--db PATH]
 
-  1. Load all per-player scraper parquets from data/parquet/atp/ + wta/
+  1. Load all per-player scraper parquets from data/parquet/atp/ + wta/, then the
+     per-event ones from data/parquet/events/ for matches those do not have
   2. Deduplicate on unique_match_key
   3. Clean dtypes + add derived columns
   4. Write master parquet
@@ -18,6 +19,7 @@ import pandas as pd
 BASE_DIR = Path(__file__).parent
 PARQUET_ATP = BASE_DIR / 'data' / 'parquet' / 'atp'
 PARQUET_WTA = BASE_DIR / 'data' / 'parquet' / 'wta'
+PARQUET_EVENTS = BASE_DIR / 'data' / 'parquet' / 'events'
 MASTER_DIR  = BASE_DIR / 'data' / 'parquet' / 'master'
 DB_PATH     = BASE_DIR / 'data' / 'tennis.duckdb'
 SCHEMA_PATH = BASE_DIR / 'db' / 'schema.sql'
@@ -64,7 +66,8 @@ def main(db: Path | None = None) -> None:
     reference_names = set(pd.concat(
         [pd.read_csv(csv, usecols=['name'])['name'] for csv in player_csvs]
     ).dropna())
-    df = merge_all_tours_from_parquets(PARQUET_ATP, PARQUET_WTA, preferred_names=reference_names)
+    df = merge_all_tours_from_parquets(
+        PARQUET_ATP, PARQUET_WTA, preferred_names=reference_names, events_dir=PARQUET_EVENTS)
     logger.info(f'Loaded {len(df):,} unique matches')
 
     logger.info('Step 2/3: Cleaning, enriching, and writing master parquet ...')

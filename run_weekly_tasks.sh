@@ -3,7 +3,8 @@
 # Weekly data refresh, run by cron on the CourtVision host:
 # scrape ranked players, rebuild the database, swap it in.
 #
-#   run_weekly_tasks.sh                  scrape, rebuild, swap
+#   run_weekly_tasks.sh                  scrape every ranked player, rebuild, swap
+#   run_weekly_tasks.sh --events         scrape new tournament pages instead (minutes, not hours)
 #   run_weekly_tasks.sh --skip-scrape    rebuild and swap from the parquets on disk
 #   run_weekly_tasks.sh --accept-shrink  swap even if the new database lost matches
 #
@@ -27,12 +28,13 @@ main() {
     # thousands, so fewer means the rankings page or the site itself failed.
     local min_fresh="${MIN_FRESH:-100}"
 
-    local scrape=1 accept_shrink=0 arg
+    local scrape=1 mode=incremental accept_shrink=0 arg
     for arg in "$@"; do
         case "$arg" in
+            --events)        mode=events ;;
             --skip-scrape)   scrape=0 ;;
             --accept-shrink) accept_shrink=1 ;;
-            -h|--help)       sed -n '3,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; return 0 ;;
+            -h|--help)       sed -n '3,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; return 0 ;;
             *) echo "Unknown option: $arg" >&2; return 2 ;;
         esac
     done
@@ -59,7 +61,11 @@ main() {
             || fail "data/parquet/$tour has no player files; copy them from the previous host"
     done
 
-    if [ "$scrape" -eq 1 ]; then
+    if [ "$scrape" -eq 1 ] && [ "$mode" = events ]; then
+        # Fails by itself when it is blocked or can read no tournament page.
+        log "Scraping new tournaments"
+        "$python" run_scraper.py --mode events || fail "the scraper failed"
+    elif [ "$scrape" -eq 1 ]; then
         log "Scraping ranked players"
         "$python" run_scraper.py --mode incremental || fail "the scraper failed"
         local fresh

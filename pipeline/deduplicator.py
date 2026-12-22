@@ -183,27 +183,146 @@ def merge_all_tours(
     return combined
 
 
+def _hard_fold(names: pd.Series) -> pd.Series:
+    """Letters and digits only: event pages and player pages can differ in punctuation."""
+    return (
+        names.astype(str).str.normalize('NFKD').str.encode('ascii', 'ignore').str.decode('ascii')
+        .str.lower().str.replace(r'[^a-z0-9]', '', regex=True)
+    )
+
+
+def bare_score(score) -> str:
+    """A score without what some copies lack: RET, tiebreak brackets, an unplayed set."""
+    return re.sub(r'\s*\bRET\b|[\[\]]|\s+0-0(?=\s*(?:RET)?$)', '', str(score or '')).strip()
+
+
+_SERVE_COLUMNS = [f'{side}_{stat}' for side in ('winner', 'loser')
+                  for stat in ('pts', 'aces', 'dfs', 'firsts', 'fwon', 'swon', 'games', 'saved', 'chances')]
+
+
+def merge_event_rows(players: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
+    """
+    Add the matches of event pages to those of player pages.
+
+    A match both have keeps the player page's row, which has double faults. If
+    that row has no serve statistics or no duration, the event page's are
+    filled in: player pages stopped showing them for 2026 ITF matches.
+
+    unique_match_key misses a pair whose names differ in more than spacing, or
+    whose dates disagree, so compare round and folded names, and accept a date
+    up to two weeks off when the score is the same. With date, round and score
+    equal, one player in common is enough: the pages spell a few players
+    differently (Khumoun / Khumoyun Sultanov), and nobody plays two matches in
+    one round, except in a round robin.
+    """
+    if events.empty:
+        return players
+
+    def identity(df: pd.DataFrame) -> pd.DataFrame:
+        return pd.DataFrame({
+            'row': df.index, 'tour': df['tour'], 'round': df['round'], 'date': pd.to_datetime(df['date']),
+            'score': df['score'].map(bare_score), 'winner': _hard_fold(df['winner_name']),
+            'loser': _hard_fold(df['loser_name']),
+        })
+
+    dates = pd.to_datetime(events['date'])
+    near = pd.to_datetime(players['date']).between(
+        dates.min() - pd.Timedelta(days=14), dates.max() + pd.Timedelta(days=14))
+    ours, theirs = identity(events), identity(players[near])
+
+    pairs = ours.merge(theirs, on=['tour', 'round', 'winner', 'loser'], suffixes=('', '_player'))
+    apart = (pairs['date'] - pairs['date_player']).abs()
+    pairs = pairs.assign(apart=apart)[(apart == pd.Timedelta(0)) | (
+        (apart <= pd.Timedelta(days=14)) & (pairs['score'] == pairs['score_player']))]
+    found = [pairs.sort_values('apart')[['row', 'row_player']]]
+    for side in ('winner', 'loser'):
+        on = ['tour', 'round', 'date', 'score', side]
+        found.append(ours[ours['round'] != 'RR'].merge(
+            theirs[['row', *on]], on=on, suffixes=('', '_player'))[['row', 'row_player']])
+    same = pd.concat(found).drop_duplicates('row').drop_duplicates('row_player')
+
+    page, stored = events.loc[same['row']], players.loc[same['row_player']]
+    agree = page['score'].map(bare_score).to_numpy() == stored['score'].map(bare_score).to_numpy()
+    players = players.copy()
+    for columns, probe in ((_SERVE_COLUMNS, 'winner_pts'), (['time'], 'time')):
+        columns = [c for c in columns if c in events.columns and c in players.columns]
+        if probe not in columns:
+            continue
+        fill = agree & page[probe].notna().to_numpy() & stored[probe].isna().to_numpy()
+        players.loc[stored.index[fill], columns] = page.loc[fill, columns].to_numpy()
+        logger.info(f'{int(fill.sum())} matches got their {probe.removeprefix("winner_")} from an event page')
+
+    superseded = pd.concat(found)['row'].unique()
+    return pd.concat([players, events.drop(index=superseded)])
+
+
+def has_both_names(df: pd.DataFrame) -> pd.Series:
+    """False where a player's name is missing: Tennis Abstract leaves some opponents blank."""
+    return (_hard_fold(df['winner_name'].fillna('')) != '') & (_hard_fold(df['loser_name'].fillna('')) != '')
+
+
+def keep_vanished_matches(stored: pd.DataFrame, fresh: pd.DataFrame, own_names) -> pd.DataFrame:
+    """
+    The matches of a freshly read player page, plus stored ones it no longer has.
+
+    A page can lose matches it used to show (in December 2026 many 2020 ITF
+    pages lost their defeats and some opponents' names), so a match missing from
+    the page stays. One the page shows differently is replaced: the same opponent
+    with the same score up to two weeks off (a corrected round or date), or
+    the same date and round with the same opponent or score (a corrected score
+    or name). `own_names` are the spellings of the player the page belongs to.
+    """
+    fresh = fresh[has_both_names(fresh)]
+    stored = stored[has_both_names(stored)]
+    own = set(_hard_fold(pd.Series(list(own_names))))
+
+    def identity(df: pd.DataFrame) -> pd.DataFrame:
+        winner, loser = _hard_fold(df['winner_name']), _hard_fold(df['loser_name'])
+        won = winner.isin(own)
+        return pd.DataFrame({
+            'row': df.index, 'won': won, 'opponent': loser.where(won, winner), 'round': df['round'],
+            'date': pd.to_datetime(df['date']), 'score': df['score'].map(bare_score),
+        })
+
+    fresh, stored = fresh.reset_index(drop=True), stored.reset_index(drop=True)
+    old, new = identity(stored), identity(fresh)
+    moved = old.merge(new, on=['won', 'opponent', 'score'], suffixes=('', '_new'))
+    moved = moved[(moved['date'] - moved['date_new']).abs() <= pd.Timedelta(days=14)]
+    rescored = old.merge(new, on=['date', 'round', 'opponent'])
+    renamed = old[old['round'] != 'RR'].merge(new, on=['date', 'round', 'won', 'score'])
+    shown = set(moved['row']) | set(rescored['row_x']) | set(renamed['row_x'])
+    kept = stored.drop(index=list(shown))
+    if kept.empty:
+        return fresh
+    return pd.concat([fresh, kept[[c for c in kept.columns if c in fresh.columns]]], ignore_index=True)
+
+
 def merge_all_tours_from_parquets(
     atp_dir: Path,
     wta_dir: Path,
     preferred_names=(),
+    events_dir: Path | None = None,
 ) -> pd.DataFrame:
     """
-    Load all per-player parquets written by the scraper, collapse name
+    Load all per-player parquets written by the scraper, and the per-event
+    ones in `events_dir`, which add what no player parquet has (see
+    merge_event_rows). Then collapse name
     spellings (see canonicalize_names), recompute unique_match_key,
     deduplicate, collapse tournament spellings (see
     pipeline.tournaments.canonicalize_tournaments), and return a combined
     DataFrame.
     """
     files = list(atp_dir.glob('*.parquet')) + list(wta_dir.glob('*.parquet'))
+    # Last, so that a player page's copy of a match is the one kept.
+    event_files = sorted(events_dir.glob('*.parquet')) if events_dir else []
     if not files:
         return pd.DataFrame()
 
-    logger.info(f"Loading {len(files)} parquet files from scraper output")
+    logger.info(f"Loading {len(files)} player and {len(event_files)} event parquets from scraper output")
     dfs = []
-    for fp in tqdm(files, desc="Loading parquets"):
+    for fp in tqdm(files + event_files, desc="Loading parquets"):
         try:
-            dfs.append(pd.read_parquet(fp))
+            dfs.append(pd.read_parquet(fp).assign(_from_event=fp.parent == events_dir))
         except Exception as exc:
             logger.warning(f"Failed to read {fp.name}: {exc}")
 
@@ -211,6 +330,10 @@ def merge_all_tours_from_parquets(
         return pd.DataFrame()
 
     combined = pd.concat(dfs, ignore_index=True)
+    named = has_both_names(combined)
+    if not named.all():
+        logger.warning(f"Skipping {int((~named).sum())} rows without both players' names")
+        combined = combined[named].reset_index(drop=True)
     combined = canonicalize_names(combined, preferred_names)
 
     # Always recompute: keys stored in older parquets are case-sensitive, and
@@ -221,8 +344,14 @@ def merge_all_tours_from_parquets(
     combined = combined[combined['unique_match_key'].notna() & (combined['unique_match_key'] != '')]
 
     before = len(combined)
-    combined = combined.drop_duplicates(subset=['unique_match_key'])
-    logger.info(f"Parquet dedup: {before} → {len(combined)} rows")
+    from_event = combined['_from_event']
+    combined = merge_event_rows(
+        combined[~from_event].drop_duplicates(subset=['unique_match_key']),
+        combined[from_event].drop_duplicates(subset=['unique_match_key']),
+    )
+    logger.info(f"Parquet dedup: {before} → {len(combined)} rows, "
+                f"{int(combined['_from_event'].sum())} from event pages")
+    combined = combined.drop(columns='_from_event')
 
     # After dedup: the surviving copy of a match may carry any spelling.
     return canonicalize_tournaments(combined)

@@ -34,7 +34,7 @@ and must not be treated as a security boundary.
 The offline data pipeline is decoupled from the web process:
 
 ```text
-run_scraper.py  ──► data/parquet/{atp,wta}/*.parquet
+run_scraper.py  ──► data/parquet/{atp,wta,events}/*.parquet
 run_pipeline.py ──► data/parquet/master/matches.parquet
                 └─► data/tennis.duckdb
 ```
@@ -59,6 +59,10 @@ Build or refresh local data when needed:
 .venv/bin/python run_scraper.py --mode incremental
 .venv/bin/python run_pipeline.py
 ```
+
+`--mode incremental` fetches every ranked player, which takes hours. `--mode events`
+reads the pages of newly finished tournaments instead, then a limited number of
+player pages for what those lack (double faults, a few serve counts).
 
 Start both development servers:
 
@@ -154,6 +158,9 @@ the old data until then and needs no restart. The old database stays live if
 the scrape brings in almost nothing, the pipeline fails, or either tour would
 lose more than 1% of its matches; if the API stops answering after the swap,
 the previous file is put back. Logs are in `data/logs/`.
+
+With `--events` it reads the pages of newly finished tournaments instead of every
+ranked player. Matches read that way are stored only in `data/parquet/events`, so keep that directory too.
 
 A host needs the full history in `data/parquet/atp` and `data/parquet/wta`, not
 just `tennis.duckdb`: the rebuild reads only those files. Check a new host,

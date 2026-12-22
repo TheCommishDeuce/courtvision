@@ -116,6 +116,18 @@ def test_refresh_scrapes_rebuilds_and_swaps(host: Host) -> None:
     assert "Done." in log.read_text()
 
 
+def test_events_refresh_needs_no_fresh_player_files(host: Host) -> None:
+    result = host.run("--events", SCRAPED_TOURS="")
+    assert result.returncode == 0, result.stdout
+    assert host.calls() == ["run_scraper.py --mode events", "run_pipeline.py --db data/tennis.next.duckdb"]
+    assert _counts(host.live) == (1010, 1005)
+
+
+def test_a_failed_events_scrape_leaves_the_live_database_as_it_was(host: Host) -> None:
+    assert host.run("--events", SCRAPE_FAILS="1").returncode == 1
+    assert _counts(host.live) == (1000, 1000)
+
+
 def test_skip_scrape_only_rebuilds(host: Host) -> None:
     assert host.run("--skip-scrape").returncode == 0
     assert host.calls() == ["run_pipeline.py --db data/tennis.next.duckdb"]

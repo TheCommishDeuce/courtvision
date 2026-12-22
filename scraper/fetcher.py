@@ -19,6 +19,16 @@ from scraper.config import (
 logger = logging.getLogger(__name__)
 
 
+class BlockedError(Exception):
+    """Tennis Abstract answered with a bot challenge: stop, do not retry or carry on."""
+
+
+def _is_challenge(status: int, headers, text: str) -> bool:
+    return status in (403, 503) and (
+        headers.get('cf-mitigated') == 'challenge' or '<title>Just a moment' in text[:2000]
+    )
+
+
 class _RateLimiter:
     """
     Two responsibilities:
@@ -76,7 +86,9 @@ class Fetcher:
       2. Wait for rate limiter        (MIN_REQUEST_GAP spacing + any active 429 pause)
       3. Sleep random jitter          (SLEEP_MIN–SLEEP_MAX)
       4. Fire HTTP request
+         - 304  → return immediately (conditional GET, unchanged)
          - 404  → return immediately
+         - bot challenge → raise BlockedError, and refuse every later request
          - 429  → pause_all() on rate limiter, then this worker also waits
          - 5xx / network error → retry with random wait, up to MAX_RETRIES
     """
@@ -85,6 +97,7 @@ class Fetcher:
         self._sem = semaphore
         self._rate_limiter = _RateLimiter(MIN_REQUEST_GAP)
         self._session: Optional[aiohttp.ClientSession] = None
+        self.blocked = False
 
     async def __aenter__(self) -> 'Fetcher':
         self._session = _make_session()
@@ -95,9 +108,22 @@ class Fetcher:
             await self._session.close()
 
     async def get(self, url: str) -> tuple[int, str]:
+        status, text, _ = await self.get_conditional(url)
+        return status, text
+
+    async def get_conditional(
+        self, url: str, etag: Optional[str] = None,
+    ) -> tuple[int, str, Optional[str]]:
+        """
+        Like get(), sending If-None-Match when an ETag is given.
+        Returns (status, text, response ETag); a 304 comes back as (304, '', etag).
+        """
         assert self._session is not None
+        headers = {'If-None-Match': etag} if etag else None
 
         async with self._sem:
+            if self.blocked:
+                raise BlockedError(url)
             await self._rate_limiter.wait()
             await asyncio.sleep(random.uniform(SLEEP_MIN, SLEEP_MAX))
 
@@ -105,11 +131,18 @@ class Fetcher:
 
             for attempt in range(MAX_RETRIES):
                 try:
-                    async with self._session.get(url, proxy=PROXY_URL) as resp:
+                    async with self._session.get(url, proxy=PROXY_URL, headers=headers) as resp:
+                        if resp.status == 304:
+                            return 304, '', resp.headers.get('ETag', etag)
+
                         text = await resp.text(errors='replace')
 
                         if resp.status == 404:
-                            return 404, text
+                            return 404, text, None
+
+                        if _is_challenge(resp.status, resp.headers, text):
+                            self.blocked = True
+                            raise BlockedError(f'bot challenge (HTTP {resp.status}) at {url}')
 
                         if resp.status == 429:
                             wait = RATE_LIMIT_WAIT * (2 ** attempt) + random.uniform(0, 15)
@@ -119,7 +152,7 @@ class Fetcher:
                             continue
 
                         resp.raise_for_status()
-                        return resp.status, text
+                        return resp.status, text, resp.headers.get('ETag')
 
                 except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                     last_exc = exc
