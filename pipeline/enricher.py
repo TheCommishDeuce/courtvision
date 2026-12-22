@@ -37,6 +37,9 @@ LEVEL_NAME_MAP = {
 # Regex: one set token like "6-4" or "7-6(5)"
 _SET_RE = re.compile(r'\d+[-–−—]\d+(?:\s*\(\d+\))?')
 
+# Set tokens and nothing else: no RET, W/O, DEF or match tiebreak in brackets
+_PLAIN_SCORE_RE = re.compile(r'\d+-\d+(?:\(\d+\))?(?: \d+-\d+(?:\(\d+\))?)*')
+
 # Retirement / walkover / default markers
 _RET_RE = re.compile(r'\bRET\b', re.IGNORECASE)
 _WO_RE = re.compile(r'\bW/O\b|\bDEF\b|\bDef\b', re.IGNORECASE)
@@ -55,6 +58,33 @@ def _has_tiebreak(score: str) -> bool:
     return bool(re.search(r'7[-–−—]6', score))
 
 
+def mark_retirement(score):
+    """
+    ``6-3 2-0`` → ``6-3 2-0 RET``, ``6-1 0-0`` → ``6-1 RET``.
+
+    Tennis Abstract sometimes leaves RET off a retirement, mostly at ITF events.
+    Only a score that cannot be a finished match is changed: every set but the
+    last is complete, the last is not, and nobody has won two sets. Anything
+    unusual (short sets, pro sets, match tiebreaks) is returned as it is.
+    """
+    if not isinstance(score, str) or not _PLAIN_SCORE_RE.fullmatch(score):
+        return score
+    sets = score.split()
+    played = sets[:-1] if sets[-1] == '0-0' else sets
+    games = [tuple(int(n) for n in re.match(r'(\d+)-(\d+)', s).groups()) for s in played]
+    last_unfinished = played is not sets or bool(games) and (
+        max(games[-1]) < 6 or games[-1] in ((6, 5), (5, 6), (6, 6)))
+    done = games if played is not sets else games[:-1]
+    if not games or not last_unfinished:
+        return score
+    if not all((max(g) == 6 and min(g) <= 4) or (max(g) == 7 and min(g) >= 5) for g in done):
+        return score
+    won = sum(a > b for a, b in done)
+    if max(won, len(done) - won) >= 2:
+        return score
+    return ' '.join(played + ['RET'])
+
+
 def add_derived_columns(df: pd.DataFrame) -> pd.DataFrame:
     """Add all derived columns to a cleaned DataFrame."""
     df = df.copy()
@@ -68,6 +98,13 @@ def add_derived_columns(df: pd.DataFrame) -> pd.DataFrame:
     # year
     if 'date' in df.columns:
         df['year'] = pd.to_datetime(df['date'], errors='coerce').dt.year
+
+    # Retirements without RET would count as completed matches. Earlier scores
+    # follow too many formats to tell.
+    if 'year' in df.columns and 'score' in df.columns:
+        modern = df['year'] >= 2000
+        df.loc[modern, 'score'] = df.loc[modern, 'score'].map(
+            {s: mark_retirement(s) for s in df.loc[modern, 'score'].dropna().unique()})
 
     # Dash class: ASCII hyphen, en-dash, minus sign, em-dash. Literal characters
     # (not \uXXXX escapes) because pandas routes these regexes through pyarrow's
