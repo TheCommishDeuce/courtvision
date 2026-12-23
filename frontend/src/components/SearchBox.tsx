@@ -28,6 +28,8 @@ export interface SearchBoxProps {
   /** Listen for fillSearch(channel, q). */
   channel?: string;
   onEscape?: () => void;
+  /** A result (or the Lab link) was opened; the phone sheet closes itself here. */
+  onNavigate?: () => void;
   label?: string;
 }
 
@@ -44,7 +46,7 @@ export function MagnifierIcon({ size = 16 }: { size?: number }) {
 
 export default function SearchBox({
   kind = 'all', tour, exclude, onPick, placeholder = 'Search players, tournaments, matchups',
-  slashFocus = false, autoFocus = false, initialQuery = '', channel, onEscape,
+  slashFocus = false, autoFocus = false, initialQuery = '', channel, onEscape, onNavigate,
   label = 'Search players and tournaments',
 }: SearchBoxProps) {
   const [q, setQ] = useState(initialQuery);
@@ -124,6 +126,7 @@ export default function SearchBox({
     setQ('');
     inputRef.current?.blur();
     navigate(item.href);
+    onNavigate?.();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -214,7 +217,14 @@ export default function SearchBox({
           {!!trimmed && !waiting && !query.isError && !flat.length && (
             <div className="cv-search-note">
               No player or tournament matches “{trimmed}” —{' '}
-              <Link to="/lab" onMouseDown={e => e.preventDefault()} onClick={() => setOpen(false)}>
+              <Link
+                to="/lab"
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => {
+                  setOpen(false);
+                  onNavigate?.();
+                }}
+              >
                 try asking the Lab
               </Link>
             </div>
