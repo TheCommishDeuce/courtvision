@@ -1,11 +1,11 @@
-/** Pure helpers for the Matchup page (prototype/Versus.dc.html). */
+/** Pure helpers for the Matchup page. */
 import type { ByLevel, BySurface, H2HRow } from '../types/tennis';
+import { surname } from './format';
 
 /** Short names for headers: surnames, unless the two share one (the Williams sisters). */
 export function shortNames(a: string, b: string): [string, string] {
-  const last = (n: string) => n.split(' ').slice(-1)[0];
-  if (last(a) !== last(b)) return [last(a), last(b)];
-  const initial = (n: string) => `${n[0]}. ${last(n)}`;
+  if (surname(a) !== surname(b)) return [surname(a), surname(b)];
+  const initial = (n: string) => `${n[0]}. ${surname(n)}`;
   return initial(a) !== initial(b) ? [initial(a), initial(b)] : [a, b];
 }
 
@@ -34,42 +34,72 @@ export function pivotWins<T extends BySurface | ByLevel>(
     .sort((x, y) => rank(x.label) - rank(y.label) || (y.a + y.b) - (x.a + x.b));
 }
 
-export interface MeetingFacts {
-  first: H2HRow;
-  last: H2HRow;
-  /** Consecutive wins by the winner of the latest meeting. */
-  run: number;
-  runSince: H2HRow;
+/** Oldest first. The dates are the events' first days, so two meetings at one event need the round. */
+const ROUND_ORDER = ['Q1', 'Q2', 'Q3', 'Q4', 'R128', 'R64', 'ER', 'R32', 'R16', 'RR', 'QF', 'SF', 'BR', 'F'];
+export const oldestFirst = (matches: readonly H2HRow[]): H2HRow[] =>
+  [...matches].sort((x, y) => x.date.localeCompare(y.date) || ROUND_ORDER.indexOf(x.round) - ROUND_ORDER.indexOf(y.round));
+
+/** The lead after each meeting: positive while `a` is ahead. */
+export function runningLead(meetings: readonly H2HRow[], a: string): number[] {
+  let lead = 0;
+  return meetings.map(m => (lead += m.winner_name === a ? 1 : -1));
 }
 
-/** `matches` newest first, as /api/h2h returns them. */
-export function meetingFacts(matches: H2HRow[]): MeetingFacts | null {
-  if (!matches.length) return null;
-  const last = matches[0];
-  let run = 0;
-  while (run < matches.length && matches[run].winner_name === last.winner_name) run += 1;
-  return { first: matches[matches.length - 1], last, run, runSince: matches[run - 1] };
+export interface SideFact {
+  title: string;
+  detail: string;
+}
+
+const eventYear = (m: H2HRow) => `${m.tournament.replace(/ Masters$/, '')} ${m.date.slice(0, 4)}`;
+
+/** The most telling thing to say beside one player's tally. `meetings` oldest first. */
+export function sideFact(meetings: readonly H2HRow[], player: string): SideFact {
+  const n = meetings.length;
+  const lead = runningLead(meetings, player);
+  const now = lead[n - 1];
+  const latest = [...meetings].reverse();
+  const other = latest.findIndex(m => m.winner_name !== player);
+  const run = other < 0 ? n : other;
+  const count = `${n} ${n === 1 ? 'meeting' : 'meetings'}, walkovers excluded`;
+  if (now > 0) {
+    if (now === n) return { title: n === 1 ? 'Won their only meeting' : `Won all ${n}`, detail: 'walkovers excluded' };
+    return { title: `Leads by ${now}`, detail: run > 1 ? `won the last ${run} of ${n} meetings` : count };
+  }
+  if (now === 0) return { title: 'Level', detail: run > 1 ? `won the last ${run} of ${n} meetings` : count };
+  if (run > 1) return { title: `Won the last ${run}`, detail: `since ${eventYear(latest[run - 1])}` };
+  const best = Math.max(...lead);
+  if (best > 1) return { title: `Once led by ${best}`, detail: `after ${eventYear(meetings[lead.indexOf(best)])}` };
+  const won = latest.find(m => m.winner_name === player);
+  if (!won) return { title: 'Has not won', detail: `in ${n} ${n === 1 ? 'meeting' : 'meetings'}` };
+  return { title: run === 1 ? 'Won the last meeting' : 'Last win', detail: eventYear(won) };
+}
+
+export interface CareerFigure {
+  value: number | null | undefined;
+  /** "432–123", beside a percentage that comes from a record. */
+  record?: string;
 }
 
 export interface CareerLine {
   label: string;
-  a: string;
-  b: string;
-  /** Which side has the better figure, if both are known. */
-  better: 'a' | 'b' | null;
+  kind: 'pct' | 'count' | 'rank';
+  a: CareerFigure;
+  b: CareerFigure;
+  /** Percentage points between two percentages, as the rounded figures show them. */
+  gap: number | null;
+  /** Whose figure is better. A gap under one point is not a lead. */
+  ahead: 'a' | 'b' | null;
 }
 
-export function compareLine(
-  label: string, va: number | null | undefined, vb: number | null | undefined,
-  fmt: (v: number) => string, lowerIsBetter = false, display?: [string, string],
-): CareerLine {
-  const has = va != null && vb != null && Number.isFinite(va) && Number.isFinite(vb);
-  let better: CareerLine['better'] = null;
-  if (has && va !== vb) better = (lowerIsBetter ? va < vb : va > vb) ? 'a' : 'b';
-  return {
-    label,
-    a: display?.[0] ?? (va == null ? '—' : fmt(va)),
-    b: display?.[1] ?? (vb == null ? '—' : fmt(vb)),
-    better,
-  };
+const known = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
+const tenth = (v: number) => Math.round(v * 10) / 10;
+
+export function careerLine(label: string, kind: CareerLine['kind'], a: CareerFigure, b: CareerFigure): CareerLine {
+  const both = known(a.value) && known(b.value);
+  const gap = both && kind === 'pct' ? tenth(Math.abs(tenth(a.value!) - tenth(b.value!))) : null;
+  let ahead: CareerLine['ahead'] = null;
+  if (both && a.value !== b.value && (gap == null || gap >= 1)) {
+    ahead = (kind === 'rank' ? a.value! < b.value! : a.value! > b.value!) ? 'a' : 'b';
+  }
+  return { label, kind, a, b, gap, ahead };
 }

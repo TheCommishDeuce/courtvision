@@ -1,129 +1,150 @@
-/** The smaller Player sections: record vs ranked opponents, serve and return, milestones, recent matches. */
+/** The smaller Player sections: record against ranked opponents, serve and return, recent matches. */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { PlayerFilterParams } from '../../api/player';
-import MatchList from '../../components/MatchRow';
+import MatchList, { MatchRow } from '../../components/MatchRow';
+import Record from '../../components/Record';
 import Section from '../../components/Section';
-import { BlockError, Skeleton, SkeletonRows } from '../../components/States';
+import { BlockError, SkelBar, Skeleton, SkeletonRows } from '../../components/States';
+import { EventLink, SurfaceTag } from '../../components/Tags';
+import { CARD_ROWS_MAX, useViewportWidth } from '../../hooks/useViewport';
 import type { Filters } from '../../lib/filters';
-import { fmtDate, fmtInt, fmtPct } from '../../lib/format';
+import { began, fmtDate, fmtInt, fmtPct, levelLabel, LOW_SAMPLE, roundName, tourLabel } from '../../lib/format';
 import { labHref, playerMatchesSql } from '../../lib/labSql';
 import { fromPlayerRow } from '../../lib/matches';
-import { ordinal } from '../../lib/playerCharts';
+import { RANKINGS_BEGIN } from '../../lib/playerCharts';
+import { setColumns } from '../../lib/score';
+import type { PlayerMatchRow } from '../../types/tennis';
 import {
-  useCareerSummary, useMilestones, useRecentMatches, useReturn, useReturnPct, useServe, useServePct, useTopN, type Who,
+  useCareerMatches, useFilteredSummary, useMatches, useReturn, useReturnPct, useServe, useServePct, useTopN, type Subject,
 } from './data';
 
-export function TopN({ params, surname, scope }: { params: PlayerFilterParams; surname: string; scope: string }) {
+export function Ranked({ subject }: { subject: Subject }) {
+  const { params, surname, finished, scope, who } = subject;
   const q = useTopN(params);
+  const summary = useFilteredSummary(params);
+  const career = useCareerMatches(who);
+  const rows = ([5, 10, 20, 50, 100] as const).map(n => {
+    const [wins, losses] = (q.data?.[`top${n}`]?.['W-L'] ?? '0-0').split('-').map(Number);
+    return { n, wins, losses, total: wins + losses };
+  });
+  const known = rows[4].total;
+  const begins = RANKINGS_BEGIN[who.tour];
+  const early = (career.data?.by_year[0]?.year ?? 9999) < Number(begins.slice(0, 4));
   return (
-    <Section id="topn" title="Record against ranked opponents" question={`How does ${surname} do against the best?`} note={scope}>
-      {q.isPending && <Skeleton><div className="cv-block-skel" style={{ height: 110 }} /></Skeleton>}
-      {q.isError && <BlockError message="This record didn’t load." onRetry={() => q.refetch()} />}
+    <Section
+      id="ranked"
+      title="Ranked opponents"
+      question={`How ${finished ? 'did' : 'does'} ${surname} do against the best?`}
+      scope={scope}
+      side
+      extra={<p className="cv-note">Each group includes the one above.</p>}
+    >
+      {q.isPending && <Skeleton label="Loading the record against ranked opponents"><SkelBar height={220} /></Skeleton>}
+      {q.isError && <BlockError message="The record against ranked opponents did not load" onRetry={() => q.refetch()} />}
       {q.data && (
-        <div className="pl-topn">
-          {([5, 10, 20, 50, 100] as const).map(n => {
-            const r = q.data[`top${n}`];
-            const [w, l] = (r?.['W-L'] ?? '0-0').split('-').map(Number);
-            const total = w + l;
-            return (
-              <div key={n}>
-                <div className="cv-muted" style={{ fontSize: 14 }}>vs top {n}</div>
-                <div className="pl-topn-pct" style={total < 10 ? { color: 'var(--ink2)' } : undefined}>{total ? fmtPct(r?.['win%']) : '—'}</div>
-                <div className="pl-meter" aria-hidden="true"><span style={{ width: `${total ? r?.['win%'] ?? 0 : 0}%` }} /></div>
-                <div className="cv-muted" style={{ fontSize: 14 }}>
-                  {w}–{l}{total > 0 && total < 10 && <> · <abbr className="cv-low-sample" title={`Only ${total} matches`}>low sample</abbr></>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <>
+          <ol className="pl-ranked">
+            {rows.map(r => (
+              <li key={r.n}>
+                <b>Top {r.n}</b>
+                <span className="cv-bar" aria-hidden="true"><i data-low={r.total < LOW_SAMPLE} style={{ width: `${r.total ? (r.wins / r.total) * 100 : 0}%` }} /></span>
+                <Record wins={r.wins} losses={r.losses} />
+              </li>
+            ))}
+          </ol>
+          <p aria-hidden="true" className="cv-note pl-axis"><span>0</span><span>50%</span><span>100%</span></p>
+          {early && known > 0 && summary.data && (
+            <p className="pl-under">
+              <b>{fmtInt(known)} of {surname}’s {fmtInt(summary.data.total)} matches</b> were against an opponent with a known top-100 rank,
+              all after rankings began on {fmtDate(begins)}.
+            </p>
+          )}
+        </>
       )}
     </Section>
   );
 }
 
-interface SRRow {
+interface RateRow {
   label: string;
+  note?: string;
   value: number | null | undefined;
+  /** Percentile on the tour; undefined where none is computed. */
   pct?: number | null;
-  noPct?: boolean;
 }
 
-function SRTable({ title, rows }: { title: string; rows: SRRow[] }) {
+function Rates({ title, rows }: { title: string; rows: RateRow[] }) {
   return (
-    <div role="table" aria-label={title}>
-      <div role="row" className="pl-sr-row pl-sr-row--head">
-        <span role="columnheader" className="pl-sr-title">{title}</span>
-        <span role="columnheader" style={{ textAlign: 'right' }}>Value</span>
-        <span role="columnheader">Percentile</span>
-        <span role="columnheader"><span className="cv-visually-hidden">Rank</span></span>
-      </div>
-      {rows.map(r => (
-        <div role="row" key={r.label} className="pl-sr-row">
-          <span role="rowheader">{r.label}</span>
-          <span role="cell" className="pl-sr-value">{fmtPct(r.value)}</span>
-          <span role="cell" className="pl-pctl" aria-label={r.pct == null ? 'No percentile' : `${ordinal(r.pct)} percentile`}>
-            <span className="pl-pctl-median" />
-            {r.pct != null && <span className="pl-pctl-fill" style={{ width: `${r.pct}%` }} />}
-          </span>
-          <span role="cell" className="pl-ord">{r.pct == null ? '—' : ordinal(r.pct)}</span>
-        </div>
-      ))}
+    <div>
+      <h3>{title}</h3>
+      <ol className="pl-rates">
+        {rows.map(r => {
+          const p = r.pct == null ? null : Math.floor(r.pct);
+          return (
+            <li key={r.label}>
+              <span><b>{r.label}</b>{r.note && <> <span className="cv-note cv-num cv-nowrap">{r.note}</span></>}</span>
+              <span aria-hidden="true">{p != null && <span className="pl-pctl"><i style={{ left: `${p}%` }} /></span>}</span>
+              <b className="cv-num">{fmtPct(r.value)}</b>
+              <span className="cv-num cv-quiet">{p ?? '—'}<span className="cv-visually-hidden">{p == null ? ' no percentile' : ' percentile'}</span></span>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
 
-export function ServeReturn({ who, params, scope }: { who: Who; params: PlayerFilterParams; scope: string }) {
+export function ServeReturn({ subject }: { subject: Subject }) {
+  const { params, who, surname, scope, finished } = subject;
   const serve = useServe(params);
   const ret = useReturn(params);
   const sp = useServePct(who);
   const rp = useReturnPct(who);
-  const summary = useCareerSummary(who);
-  const tourName = who.tour === 'F' ? 'WTA' : 'ATP';
-  const pending = serve.isPending || ret.isPending;
+  const summary = useFilteredSummary(params);
+  const tour = tourLabel(who.tour);
   const n = serve.data?.matches_with_stats ?? 0;
+  const total = summary.data?.total;
+  const s = serve.data;
+  const r = ret.data;
 
   return (
-    <Section id="serve" title="Serve and return" question="How strong is the serve, and the return, compared with the rest of the tour?">
-      {pending && <Skeleton><div className="cv-block-skel" style={{ height: 340 }} /></Skeleton>}
+    <Section id="serve" title="Serve and return" question={n || serve.isPending ? `How ${finished ? 'did' : 'does'} ${surname} compare with the tour?` : undefined} scope={scope}>
+      {(serve.isPending || ret.isPending) && <SkeletonRows rows={6} height={48} label="Loading serve and return" />}
       {(serve.isError || ret.isError) && (
-        <BlockError message="Serve and return figures didn’t load." onRetry={() => { void serve.refetch(); void ret.refetch(); }} />
+        <BlockError message="Serve and return did not load" onRetry={() => { void serve.refetch(); void ret.refetch(); }} />
       )}
-      {serve.data && ret.data && n === 0 && (
+      {s && r && n === 0 && (
         <div className="pl-nostats">
-          <p style={{ fontSize: 16, fontWeight: 600 }}>No point statistics for these matches</p>
-          <p className="cv-muted" style={{ marginTop: 6, maxWidth: '62ch' }}>
-            Aces, serve points and break points are recorded mainly for tour-level matches from the 1990s onwards. Scores and records above are complete.
+          <h3>No point statistics</h3>
+          <p className="cv-quiet">
+            {total ? `None of these ${fmtInt(total)} matches has` : 'These matches have no'} serve or return figures in the data. They are recorded
+            mainly for tour-level matches from the 1990s on.
           </p>
         </div>
       )}
-      {serve.data && ret.data && n > 0 && (
+      {s && r && n > 0 && (
         <>
-          <p className="cv-muted" style={{ margin: '0 0 20px', fontSize: 14 }}>
-            <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>
-              {fmtInt(n)}{summary.data ? ` of ${fmtInt(summary.data.total)}` : ''} matches have point statistics
-            </strong>
-            {' '}· figures: {scope} · percentiles: career vs {sp.data?.tour_size ? `${fmtInt(sp.data.tour_size)} ${tourName} players` : `the ${tourName}`}, not filtered
-          </p>
-          <div className="pl-sr">
-            <SRTable title="Serve" rows={[
-              { label: 'Ace %', value: serve.data['ace%'], pct: sp.data?.['ace%'] },
-              { label: 'Double-fault %', value: serve.data['df%'], noPct: true },
-              { label: '1st serve in', value: serve.data['1st_in%'], pct: sp.data?.['1st_in%'] },
-              { label: '1st serve won', value: serve.data['1st_win%'], pct: sp.data?.['1st_win%'] },
-              { label: '2nd serve won', value: serve.data['2nd_win%'], pct: sp.data?.['2nd_win%'] },
-              { label: 'Break points saved', value: serve.data['bp_saved%'], pct: sp.data?.['bp_saved%'] },
-              { label: `Tiebreaks · ${serve.data.tb_won}–${serve.data.tb_lost}`, value: serve.data['tb_win%'], pct: sp.data?.['tb_win%'] },
+          <div className="pl-pair pl-pair--wide">
+            <Rates title="Serving" rows={[
+              { label: 'Ace %', value: s['ace%'], pct: sp.data?.['ace%'] },
+              { label: 'Double-fault %', value: s['df%'] },
+              { label: '1st serve in', value: s['1st_in%'], pct: sp.data?.['1st_in%'] },
+              { label: '1st serve won', value: s['1st_win%'], pct: sp.data?.['1st_win%'] },
+              { label: '2nd serve won', value: s['2nd_win%'], pct: sp.data?.['2nd_win%'] },
+              { label: 'Break points saved', value: s['bp_saved%'], pct: sp.data?.['bp_saved%'] },
+              { label: 'Tiebreaks won', note: `${s.tb_won}–${s.tb_lost}`, value: s['tb_win%'], pct: sp.data?.['tb_win%'] },
             ]} />
-            <SRTable title="Return" rows={[
-              { label: '1st-serve return won', value: ret.data['1st_return_win%'], pct: rp.data?.['1st_return_win%'] },
-              { label: '2nd-serve return won', value: ret.data['2nd_return_win%'], pct: rp.data?.['2nd_return_win%'] },
-              { label: 'Break points converted', value: ret.data['bp_converted%'], pct: rp.data?.['bp_converted%'] },
+            <Rates title="Returning" rows={[
+              { label: '1st-serve return won', value: r['1st_return_win%'], pct: rp.data?.['1st_return_win%'] },
+              { label: '2nd-serve return won', value: r['2nd_return_win%'], pct: rp.data?.['2nd_return_win%'] },
+              { label: 'Break points converted', value: r['bp_converted%'], pct: rp.data?.['bp_converted%'] },
             ]} />
           </div>
-          <p className="pl-small-note">
-            Percentile: share of {tourName} players with enough matches that this figure beats. The tick marks the median. Double-fault rate has no percentile.
+          <p className="cv-note pl-under" style={{ maxWidth: '54em' }}>
+            {sp.data?.tour_size
+              ? `The mark and the last figure are ${surname}’s percentile among ${fmtInt(sp.data.tour_size)} ${tour} players: 99 is better than 99%. Percentiles always cover the whole career and ignore the filters above. `
+              : ''}
+            {total ? `${fmtInt(n)} of ${fmtInt(total)} matches have point statistics.` : `${fmtInt(n)} matches have point statistics.`}
           </p>
         </>
       )}
@@ -131,61 +152,63 @@ export function ServeReturn({ who, params, scope }: { who: Who; params: PlayerFi
   );
 }
 
-export function Milestones({ who, surname }: { who: Who; surname: string }) {
-  const q = useMilestones(who);
-  const m = q.data;
-  const items: [string, string | null | undefined, string?][] = m ? [
-    ['First top 100', m.first_top100],
-    ['First top 50', m.first_top50],
-    ['First top 20', m.first_top20],
-    ['First top 10', m.first_top10],
-    ['First title', m.first_title_date, m.first_title_tournament ?? undefined],
-    ['First tour-level title', m.first_tour_title_date, m.first_tour_title_tournament ?? undefined],
-  ] : [];
-  return (
-    <Section id="miles" title="Milestones" question={`When did ${surname} first reach each level?`} note="Career · not filtered">
-      {q.isPending && <Skeleton><div className="cv-block-skel" style={{ height: 90 }} /></Skeleton>}
-      {q.isError && <BlockError message="Milestones didn’t load." onRetry={() => q.refetch()} />}
-      {m && (
-        <ol className="pl-miles">
-          {items.map(([label, date, event]) => (
-            <li key={label}>
-              <div className="cv-figure-label-sm">{label}</div>
-              <div className="pl-mile-date">{date ? fmtDate(date) : 'Not reached'}</div>
-              {event && <div className="cv-muted" style={{ fontSize: 14 }}>{event}</div>}
-            </li>
+/** Rows under their event's heading, for matches that come in runs from one event. */
+function ByEvent({ rows }: { rows: PlayerMatchRow[] }) {
+  const card = useViewportWidth() <= CARD_ROWS_MAX;
+  const columns = setColumns(rows.map(r => r.score));
+  const events: PlayerMatchRow[][] = [];
+  for (const r of rows) {
+    const run = events[events.length - 1];
+    if (run && run[0].tournament === r.tournament && run[0].date === r.date) run.push(r);
+    else events.push([r]);
+  }
+  return events.map(run => {
+    const e = run[0];
+    return (
+      <div key={`${e.date}${e.tournament}`} className="pl-event">
+        <p className="cv-quiet">
+          <b><EventLink name={e.tournament} year={Number(e.date.slice(0, 4))} tour={e.tour} className="cv-tall" /> {e.date.slice(0, 4)}</b>
+          <span><SurfaceTag surface={e.surface} /> · {levelLabel(e.level_name, e.tour)} · {began(e.date)}</span>
+        </p>
+        <ol>
+          {run.map(fromPlayerRow).map(m => (
+            <li key={m.key}><MatchRow m={m} card={card} columns={columns} heading={<b>{roundName(m.round)}</b>} /></li>
           ))}
         </ol>
-      )}
-    </Section>
-  );
+      </div>
+    );
+  });
 }
 
-const SHOWN = 10;
+const SHOWN = 5;
 
-export function RecentMatches({ who, params, filters, scope }: { who: Who; params: PlayerFilterParams; filters: Filters; scope: string }) {
-  const q = useRecentMatches(params);
+export function RecentMatches({ subject, filters }: { subject: Subject; filters: Filters }) {
+  const { params, who, finished, scope } = subject;
+  const q = useMatches(params);
   const [all, setAll] = useState(false);
-  const rows = (q.data?.recent52w ?? []).map(fromPlayerRow);
+  const rows = (finished ? q.data?.last20 : q.data?.recent52w) ?? [];
+  const shown = all ? rows : rows.slice(0, SHOWN);
   return (
-    <Section id="matches" title="Recent matches" question="The last 52 weeks, most recent first. Open a row for the match statistics." note={scope}>
-      {q.isPending && <SkeletonRows rows={8} />}
-      {q.isError && <BlockError message="Recent matches didn’t load." onRetry={() => q.refetch()} />}
-      {q.data && !rows.length && <p className="cv-muted">No matches in the 52 weeks before the latest one.</p>}
-      {rows.length > 0 && <MatchList matches={all ? rows : rows.slice(0, SHOWN)} />}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginTop: 16 }}>
+    <Section
+      id="matches"
+      title={finished ? 'Last matches' : 'Recent matches'}
+      question={finished ? 'How did it end?' : 'What happened, set by set?'}
+      scope={scope}
+      side
+      extra={rows.some(r => !r.player_rank || !r.opponent_rank) && <p className="cv-note">A dash is a rank the data does not have.</p>}
+    >
+      {q.isPending && <SkeletonRows rows={5} height={90} label="Loading matches" />}
+      {q.isError && <BlockError message="Matches did not load" onRetry={() => q.refetch()} />}
+      {q.data && !rows.length && <p className="cv-quiet">No matches to show.</p>}
+      {shown.length > 0 && (finished ? <MatchList matches={shown.map(fromPlayerRow)} /> : <ByEvent rows={shown} />)}
+      <div className="pl-more">
         {rows.length > SHOWN && (
           <button type="button" className="cv-btn" onClick={() => setAll(a => !a)}>
-            {all ? 'Show fewer' : `Show all ${rows.length}`}
+            {all ? 'Show fewer' : finished ? `Show the last ${rows.length}` : `Show all ${rows.length} from these 52 weeks`}
           </button>
         )}
-        <Link to={labHref(playerMatchesSql(who.player, who.tour, filters))} style={{ fontWeight: 600 }}>All matches in the Lab →</Link>
+        {q.data && <Link to={labHref(playerMatchesSql(who.player, who.tour, filters))} className="cv-a">All {fmtInt(q.data.total)} matches in the Lab</Link>}
       </div>
-      {q.data && (
-        <p className="pl-small-note">
-          Latest match on record: {rows[0] ? fmtDate(rows[0].date) : '—'}.
-        </p>
-      )}
     </Section>
   );
 }

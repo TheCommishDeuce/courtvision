@@ -34,8 +34,6 @@ export interface MatchRowData {
   score: string;
   time?: number | null;
   upset?: boolean;
-  /** A mark in the result column when there is no W/L, e.g. ◆ for the champion's matches. */
-  mark?: { glyph: string; label: string };
 }
 
 type Num = number | null | undefined;
@@ -152,24 +150,42 @@ export function fromRelationalRow(r: RelationalMatchRow): MatchRowData {
 export const hasPointStats = (m: MatchRowData): boolean =>
   !!m.winner.pts && !!m.loser.pts && m.winner.firsts != null && m.loser.firsts != null;
 
-const ratio = (a: number | null, b: number | null): string => (a != null && b ? fmtPct((a / b) * 100) : '—');
-const count = (v: number | null): string => (v == null ? '—' : String(v));
+/** One side of a statistics line: the figure, the count behind it, and its value for comparing. */
+export interface StatFigure {
+  text: string;
+  note?: string;
+  value: number | null;
+}
 
 export interface StatLine {
   label: string;
-  winner: string;
-  loser: string;
+  winner: StatFigure;
+  loser: StatFigure;
+  /** Whose figure is the better one; null when level or unknown. */
+  better: 'winner' | 'loser' | null;
 }
 
-/** The six lines of the match statistics panel (DESIGN.md › Match row). */
+const count = (v: number | null): StatFigure => ({ text: v == null ? '—' : String(v), value: v });
+const share = (a: number | null, b: number | null): StatFigure =>
+  a == null || !b
+    ? { text: '—', note: a != null && b != null ? `${a}/${b}` : undefined, value: null }
+    : { text: fmtPct((a / b) * 100), note: `${a}/${b}`, value: (a / b) * 100 };
+const seconds = (s: MatchSide): number | null => (s.pts != null && s.firsts != null ? s.pts - s.firsts : null);
+
+/** The six lines of the match statistics panel. Fewer double faults are better. */
 export function statLines(m: MatchRowData): StatLine[] {
-  const line = (label: string, f: (s: MatchSide) => string): StatLine => ({ label, winner: f(m.winner), loser: f(m.loser) });
+  const line = (label: string, f: (s: MatchSide) => StatFigure, fewer = false): StatLine => {
+    const winner = f(m.winner);
+    const loser = f(m.loser);
+    const level = winner.value == null || loser.value == null || Math.abs(winner.value - loser.value) < 0.05;
+    return { label, winner, loser, better: level ? null : (winner.value! > loser.value!) !== fewer ? 'winner' : 'loser' };
+  };
   return [
     line('Aces', s => count(s.aces)),
-    line('Double faults', s => count(s.dfs)),
-    line('1st serve in', s => `${ratio(s.firsts, s.pts)} · ${count(s.firsts)}/${count(s.pts)}`),
-    line('1st serve won', s => ratio(s.fwon, s.firsts)),
-    line('2nd serve won', s => ratio(s.swon, s.pts != null && s.firsts != null ? s.pts - s.firsts : null)),
-    line('Break points saved', s => `${count(s.saved)}/${count(s.faced)}`),
+    line('Double faults', s => count(s.dfs), true),
+    line('1st serve in', s => share(s.firsts, s.pts)),
+    line('1st serve won', s => share(s.fwon, s.firsts)),
+    line('2nd serve won', s => share(s.swon, seconds(s))),
+    line('Break points saved', s => share(s.saved, s.faced)),
   ];
 }

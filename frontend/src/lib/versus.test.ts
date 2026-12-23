@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { H2HRow } from '../types/tennis';
-import { compareLine, meetingFacts, pivotWins, shortNames } from './versus';
+import { careerLine, oldestFirst, pivotWins, runningLead, shortNames, sideFact } from './versus';
 
-const m = (date: string, winner: string): H2HRow => ({ date, winner_name: winner } as H2HRow);
+const m = (date: string, winner: string, round = 'F', tournament = 'Doha'): H2HRow => ({ date, winner_name: winner, round, tournament } as H2HRow);
 
 describe('versus helpers', () => {
   it('shortens names, keeping sisters apart', () => {
@@ -26,19 +26,38 @@ describe('versus helpers', () => {
     ]);
   });
 
-  it('finds first, last and the current run', () => {
-    const f = meetingFacts([m('2025-09-07', 'A'), m('2025-07-13', 'A'), m('2025-06-08', 'B'), m('2021-11-01', 'A')]);
-    expect(f?.first.date).toBe('2021-11-01');
-    expect(f?.last.date).toBe('2025-09-07');
-    expect(f?.run).toBe(2);
-    expect(f?.runSince.date).toBe('2025-07-13');
-    expect(meetingFacts([])).toBeNull();
+  it('orders two meetings at one event by round', () => {
+    const list = oldestFirst([m('2025-11-09', 'B', 'F'), m('2025-11-09', 'A', 'RR'), m('2021-11-01', 'A')]);
+    expect(list.map(x => x.round)).toEqual(['F', 'RR', 'F']);
+    expect(list[0].date).toBe('2021-11-01');
   });
 
-  it('marks the better career figure', () => {
-    expect(compareLine('Rank', 1, 2, v => `#${v}`, true).better).toBe('a');
-    expect(compareLine('Ace %', 8.1, 9.3, v => `${v}%`).better).toBe('b');
-    expect(compareLine('Titles', 3, 3, String).better).toBeNull();
-    expect(compareLine('Titles', null, 3, String)).toEqual({ label: 'Titles', a: '—', b: '3', better: null });
+  it('follows the lead from meeting to meeting', () => {
+    expect(runningLead([m('1', 'A'), m('2', 'B'), m('3', 'B')], 'A')).toEqual([1, 0, -1]);
+  });
+
+  it('says the most telling thing about each side', () => {
+    const list = [m('2019-04-01', 'B'), m('2021-11-01', 'B'), m('2022-07-04', 'B'), m('2025-11-09', 'A', 'F', 'Tour Finals'), m('2026-04-05', 'A')];
+    expect(sideFact(list, 'A')).toEqual({ title: 'Won the last 2', detail: 'since Tour Finals 2025' });
+    expect(sideFact(list, 'B')).toEqual({ title: 'Leads by 1', detail: '5 meetings, walkovers excluded' });
+    // Behind, no run, but once ahead.
+    const turned = [m('2013-08-05', 'A'), m('2014-01-01', 'A', 'F', 'Montreal Masters'), ...['2015', '2016', '2017'].map(y => m(`${y}-01-01`, 'B'))];
+    expect(sideFact(turned, 'A')).toEqual({ title: 'Once led by 2', detail: 'after Montreal 2014' });
+    expect(sideFact(turned, 'B')).toEqual({ title: 'Leads by 1', detail: 'won the last 3 of 5 meetings' });
+    const swept = [m('2020-01-01', 'B'), m('2021-01-01', 'B')];
+    expect(sideFact(swept, 'B').title).toBe('Won all 2');
+    expect(sideFact(swept, 'A')).toEqual({ title: 'Has not won', detail: 'in 2 meetings' });
+    expect(sideFact([m('2020-01-01', 'A'), m('2021-01-01', 'B')], 'A').title).toBe('Level');
+    expect(sideFact([m('2020-01-01', 'A')], 'A').title).toBe('Won their only meeting');
+  });
+
+  it('marks the better career figure, but not a gap under a point', () => {
+    expect(careerLine('Rank', 'rank', { value: 1 }, { value: 2 }).ahead).toBe('a');
+    const aces = careerLine('Ace %', 'pct', { value: 8.24 }, { value: 9.31 });
+    expect(aces.ahead).toBe('b');
+    expect(aces.gap).toBe(1.1);
+    expect(careerLine('2nd serve won', 'pct', { value: 55.1 }, { value: 55.8 }).ahead).toBeNull();
+    expect(careerLine('Titles', 'count', { value: 3 }, { value: 3 }).ahead).toBeNull();
+    expect(careerLine('Ace %', 'pct', { value: null }, { value: 3 })).toMatchObject({ gap: null, ahead: null });
   });
 });

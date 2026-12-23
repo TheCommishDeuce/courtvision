@@ -1,261 +1,263 @@
 /**
- * Records: /records (brief 03-screens/records.md; prototype/Records.dc.html).
- * The grid of top-ten boards, or with ?board=<id> the whole source table,
- * sortable (?sort=<column>&dir=asc|desc). Filters default to ATP · tour
- * level · current season.
+ * Records: /records. An index of 24 boards, one line each, that opens in
+ * place; or with ?board=<id> one board's whole table (Board.tsx). Filters
+ * default to ATP · tour level · current season.
  */
-import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  fetchLeadersActivityCombined, fetchLeadersDrawStrength, fetchLeadersReturn, fetchLeadersServe, fetchLeadersStreaks,
-} from '../../api/client';
 import CopyButton from '../../components/CopyButton';
 import FilterBar from '../../components/FilterBar';
-import { BlockError, EmptyState, SkelBar, Skeleton } from '../../components/States';
+import { Chevron } from '../../components/Icons';
+import PageStrip from '../../components/PageStrip';
+import Section from '../../components/Section';
+import { BlockError, SkelBar, Skeleton } from '../../components/States';
+import { PlayerLink } from '../../components/Tags';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useFilters } from '../../hooks/useFilters';
 import { useIsPhone } from '../../hooks/useViewport';
 import { MIN_COUNT_MATCHES, MIN_RATE_MATCHES } from '../../lib/constants';
-import { countActive, describeFilters, toApiParams, type Filters } from '../../lib/filters';
+import { countActive, describeFilters, type Filters } from '../../lib/filters';
+import { surname, tourLabel } from '../../lib/format';
 import {
-  BOARDS, COLUMNS, GROUPS, boardById, formatValue, naturalDir, rowDetail, sortRows,
-  type BoardDef, type Row, type SourceId,
+  BOARDS, GROUPS, boardById, formatValue, leadOf, places, ranked, rowDetail, unbroken,
+  type BoardDef, type GroupDef, type Lead, type Row, type SourceId,
 } from '../../lib/records';
-import { playerPath } from '../../lib/slug';
+import BoardPage from './Board';
+import Names from './Names';
+import { useSources, type Source } from './sources';
 import './records.css';
 
 const SEASON = new Date().getFullYear();
-const PAGE = 50;
+const TOP = 10;
 
-interface Source {
-  rows: Row[];
-  pending: boolean;
-  error: boolean;
-  retry: () => void;
-}
-
-function useSources(f: Filters): Record<SourceId, Source> {
-  const api = toApiParams(f);
-  const shared = { tour: api.tour, surface: api.surface, level: api.level, year_min: api.year_min, year_max: api.year_max };
-  const key = (id: SourceId) => ['records', id, shared];
-  const queries = {
-    activity: useQuery({ queryKey: key('activity'), queryFn: () => fetchLeadersActivityCombined({ ...shared, min_matches: MIN_COUNT_MATCHES }) }),
-    serve: useQuery({ queryKey: key('serve'), queryFn: () => fetchLeadersServe({ ...shared, min_matches: MIN_RATE_MATCHES }) }),
-    return: useQuery({ queryKey: key('return'), queryFn: () => fetchLeadersReturn({ ...shared, min_matches: MIN_RATE_MATCHES }) }),
-    streaks: useQuery({ queryKey: key('streaks'), queryFn: () => fetchLeadersStreaks(shared) }),
-    draw: useQuery({ queryKey: key('draw'), queryFn: () => fetchLeadersDrawStrength(shared) }),
+/** A board's own address, with the filters kept. */
+function useBoardPath() {
+  const [params] = useSearchParams();
+  return (id: string) => {
+    const next = new URLSearchParams(params);
+    next.set('board', id);
+    return `/records?${next}`;
   };
-  return Object.fromEntries(Object.entries(queries).map(([k, q]) => [k, {
-    rows: (q.data ?? []) as unknown as Row[], pending: q.isPending, error: q.isError, retry: () => void q.refetch(),
-  }])) as Record<SourceId, Source>;
 }
 
-function Board({ board, source, onOpen }: { board: BoardDef; source: Source; onOpen: () => void }) {
-  const rows = sortRows(source.rows, board.key, board.dir ?? 'desc').filter(r => r[board.key] != null).slice(0, 10);
-  return (
-    <article className="rc-board">
-      <button type="button" className="rc-board-head" onClick={onOpen} aria-label={`${board.title}: open the full table`}>
-        <h3>{board.title}</h3><span>Full table →</span>
-      </button>
-      {source.pending && (
-        <Skeleton label={`Loading ${board.title}`}>
-          <div className="rc-list">{Array.from({ length: 10 }, (_, i) => <div key={i} className="rc-row"><SkelBar width="70%" /></div>)}</div>
-        </Skeleton>
-      )}
-      {source.error && <div className="rc-list" style={{ paddingTop: 12 }}><BlockError message="Didn’t load." onRetry={source.retry} /></div>}
-      {!source.pending && !source.error && (
-        <ol className="rc-list">
-          {rows.map((r, i) => {
-            const detail = rowDetail(board.source, r);
-            return (
-              <li key={`${r.player_name}${detail}`} className="rc-row">
-                <span className="rc-rank">{i + 1}</span>
-                <span className="rc-name">
-                  <Link to={playerPath(r.player_name)}>{r.player_name}</Link>
-                  {detail && <span className="rc-detail">{detail}</span>}
-                </span>
-                <span className="rc-val">{formatValue(r[board.key], board.fmt)}</span>
-              </li>
-            );
-          })}
-          {!rows.length && <li className="rc-row cv-muted">No qualifying players.</li>}
-        </ol>
-      )}
-      <p className="rc-foot">{board.foot}</p>
-    </article>
-  );
-}
+// ── The field ────────────────────────────────────────────────────────────────
 
-function FullTable({ board, source }: { board: BoardDef; source: Source }) {
-  const [params, setParams] = useSearchParams();
+const HEROES: { board: string; group: string; what: string; short: string }[] = [
+  { board: 'streak', group: 'Winning', what: 'straight wins', short: 'longest streak' },
+  { board: 'ace_pct', group: 'On serve', what: 'of serves are aces', short: 'ace %' },
+  { board: 'second_return_win_pct', group: 'On return', what: 'of 2nd-serve returns won', short: '2nd return %' },
+];
+
+function Hero({ sources }: { sources: Record<SourceId, Source> }) {
   const phone = useIsPhone();
-  const [page, setPage] = useState(0);
-  const cols = COLUMNS[board.source];
-  const sortKey = cols.some(c => c.key === params.get('sort')) ? params.get('sort')! : board.key;
-  const dirParam = params.get('dir');
-  const dir = dirParam === 'asc' || dirParam === 'desc' ? dirParam : naturalDir(board.source, sortKey);
-  const sorted = useMemo(() => sortRows(source.rows, sortKey, dir), [source.rows, sortKey, dir]);
-  const pages = Math.max(1, Math.ceil(sorted.length / PAGE));
-  const shown = sorted.slice(page * PAGE, page * PAGE + PAGE);
-
-  const setSort = (key: string, nextDir?: 'asc' | 'desc') => {
-    const d = nextDir ?? (key === sortKey ? (dir === 'asc' ? 'desc' : 'asc') : naturalDir(board.source, key));
-    setPage(0);
-    setParams(prev => {
-      const next = new URLSearchParams(prev);
-      if (key === board.key) next.delete('sort'); else next.set('sort', key);
-      if (d === naturalDir(board.source, key)) next.delete('dir'); else next.set('dir', d);
-      return next;
-    }, { replace: true });
-  };
-
-  if (source.pending) return <Skeleton><div className="cv-block-skel" style={{ height: 480 }} /></Skeleton>;
-  if (source.error) return <BlockError message="This table didn’t load." onRetry={source.retry} />;
-  if (!sorted.length) return <p className="cv-muted">No qualifying players for these filters.</p>;
-  const sortedCol = cols.find(c => c.key === sortKey)!;
-
-  const pager = pages > 1 && (
-    <div className="rc-pager">
-      <button type="button" className="cv-btn" disabled={page === 0} onClick={() => setPage(p => p - 1)}>← Previous</button>
-      <span className="cv-muted">{page * PAGE + 1}–{Math.min(sorted.length, (page + 1) * PAGE)} of {sorted.length}</span>
-      <button type="button" className="cv-btn" disabled={page >= pages - 1} onClick={() => setPage(p => p + 1)}>Next →</button>
+  return (
+    <div className="rc-heroes">
+      {HEROES.map(h => {
+        const board = boardById(h.board)!;
+        const source = sources[board.source];
+        const best = ranked(source.rows, board)[0];
+        return (
+          <article key={h.board}>
+            {!phone && <p className="cv-quiet">{h.group}</p>}
+            {source.pending
+              ? <Skeleton label={`Loading: ${board.title}`}><SkelBar width="60%" height={phone ? 26 : 46} style={{ margin: '12px 0' }} /><SkelBar width="80%" /></Skeleton>
+              : (
+                <>
+                  <p className="cv-d rc-hero-value">{best ? formatValue(best[board.key], board.fmt) : '—'}</p>
+                  <p className="rc-hero-name">{best ? (phone ? surname(best.player_name) : <PlayerLink name={best.player_name} />) : 'Nobody qualifies'}</p>
+                  <p className="cv-quiet">{phone ? h.short : `${h.what}${best ? ` · ${rowDetail(board, best)}` : ''}`}</p>
+                </>
+              )}
+          </article>
+        );
+      })}
     </div>
   );
+}
 
-  if (phone) {
-    const others = cols.filter(c => c.key !== sortKey).slice(0, 6);
+// ── The index ────────────────────────────────────────────────────────────────
+
+/** A board's best ten, with shared places. */
+function TopTen({ board, rows }: { board: BoardDef; rows: Row[] }) {
+  const path = useBoardPath();
+  const top = rows.slice(0, TOP);
+  const place = places(top, board.key);
+  const best = Number(top[0][board.key]);
+  const last = top[top.length - 1][board.key];
+  const more = rows.slice(TOP).filter(r => r[board.key] === last).length;
+  return (
+    <div className="rc-top">
+      <ol>
+        {top.map((r, i) => (
+          <li key={`${r.player_name}${rowDetail(board, r)}`}>
+            <span className="cv-num">{place[i]}</span>
+            <span>
+              <PlayerLink name={r.player_name} />
+              {(board.source === 'streaks' || board.source === 'draw') && <small>{rowDetail(board, r)}</small>}
+            </span>
+            {board.dir === 'asc' ? <span /> : <i aria-hidden="true" style={{ width: `${(Number(r[board.key]) / best) * 100}%` }} />}
+            <b className="cv-num">{formatValue(r[board.key], board.fmt)}</b>
+          </li>
+        ))}
+      </ol>
+      <p className="rc-foot">
+        <span>{board.foot}{more > 0 && `; ${more} more on ${formatValue(last, board.fmt)}`}</span>
+        <Link to={path(board.id)} className="cv-a" aria-label={`Full table: ${board.title}`}>Full table</Link>
+      </p>
+    </div>
+  );
+}
+
+const barOf = (lead: Lead) => (lead.nextValue == null || !lead.value ? null : (lead.nextValue / lead.value) * 100);
+
+/** One measure on one line: who leads, on what, and who is next. Opens in place. */
+function Line({ board, source }: { board: BoardDef; source: Source }) {
+  const phone = useIsPhone();
+  const path = useBoardPath();
+  const [open, setOpen] = useState(false);
+  const rows = useMemo(() => ranked(source.rows, board), [source.rows, board]);
+  const lead = leadOf(rows, board.key);
+  const list = open && rows.length > 0 && <TopTen board={board} rows={rows} />;
+
+  if (source.error || !lead) {
     return (
-      <>
-        <label className="cv-field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 10, color: 'var(--ink)' }}>
-          Sort by
-          <select className="cv-select" style={{ flex: 1 }} value={sortKey} onChange={e => setSort(e.target.value, naturalDir(board.source, e.target.value))}>
-            {cols.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
-          </select>
-        </label>
-        <ol className="rc-cards" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {shown.map((r, i) => (
-            <li key={`${r.player_name}${rowDetail(board.source, r)}${i}`} className="rc-card">
-              <div className="rc-card-top">
-                <span className="rc-rank">{page * PAGE + i + 1}</span>
-                <Link to={playerPath(r.player_name)}>{r.player_name}</Link>
-                <span className="rc-card-fig">{formatValue(r[sortKey], sortedCol.fmt)}</span>
-              </div>
-              <dl className="rc-card-grid">
-                {others.map(c => (
-                  <div key={c.key}><dt>{c.label}</dt><dd>{formatValue(r[c.key], c.fmt)}</dd></div>
-                ))}
-              </dl>
-            </li>
-          ))}
-        </ol>
-        {pager}
-      </>
+      <li className="rc-line rc-line--none">
+        <h3>{board.title}</h3>
+        {source.pending
+          ? <Skeleton label={`Loading: ${board.title}`}><SkelBar width="70%" /></Skeleton>
+          : source.error
+            ? <p role="alert">Did not load <button type="button" className="cv-a" onClick={source.retry}>Retry</button></p>
+            : <p>Nobody qualifies</p>}
+      </li>
     );
   }
-
+  const figure = formatValue(lead.value, board.fmt);
+  if (phone) {
+    return (
+      <li>
+        <button type="button" className="rc-row" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+          <span><small>{board.title}</small><b><Names rows={lead.leaders} short /></b></span>
+          <span className="cv-d">{figure}</span>
+          <span className="cv-chev"><Chevron /></span>
+        </button>
+        {list}
+      </li>
+    );
+  }
+  const bar = board.dir === 'asc' ? null : barOf(lead);
   return (
-    <>
-      <div className="rc-table-wrap">
-        <table className="rc-table">
-          <caption className="cv-visually-hidden">{board.title}, sorted by {sortedCol.label} {dir === 'asc' ? 'ascending' : 'descending'}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className="rc-sticky" style={{ minWidth: 44, textAlign: 'left', padding: '10px 12px' }}>#</th>
-              <th scope="col" className="rc-sticky-2" style={{ textAlign: 'left', padding: '10px 12px' }}>Player</th>
-              {cols.map(c => {
-                const on = c.key === sortKey;
-                return (
-                  <th key={c.key} scope="col" aria-sort={on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={c.fmt === 'text' || c.fmt === 'date' ? undefined : 'rc-num'}>
-                    <button type="button" onClick={() => setSort(c.key)}>{c.label}{on ? (dir === 'asc' ? ' ↑' : ' ↓') : ''}</button>
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r, i) => (
-              <tr key={`${r.player_name}${rowDetail(board.source, r)}${i}`}>
-                <td className="rc-sticky cv-muted">{page * PAGE + i + 1}</td>
-                <td className="rc-sticky-2"><Link to={playerPath(r.player_name)}>{r.player_name}</Link></td>
-                {cols.map(c => (
-                  <td key={c.key} className={[c.fmt === 'text' || c.fmt === 'date' ? '' : 'rc-num', c.key === sortKey ? 'rc-sorted' : ''].join(' ').trim() || undefined}>
-                    {formatValue(r[c.key], c.fmt)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <li>
+      <div className="rc-line">
+        <h3><Link to={path(board.id)} className="cv-n cv-tall">{unbroken(board.title)}</Link></h3>
+        <span className="cv-d">{figure}</span>
+        <div>
+          <p><Names rows={lead.leaders} link /></p>
+          <p>
+            {lead.leaders.length > 1 ? 'tied' : rowDetail(board, lead.leaders[0])}
+            {lead.nextValue != null && <> · next {formatValue(lead.nextValue, board.fmt)}, <Names rows={lead.next} /></>}
+          </p>
+        </div>
+        {bar != null ? <span className="rc-lead" aria-hidden="true"><i style={{ flexBasis: `${bar}%` }} /><i /></span> : <span />}
+        <button type="button" className="cv-icon-btn" aria-expanded={open} aria-label={`Top ten: ${board.title}`} onClick={() => setOpen(o => !o)}>
+          <span className="cv-chev"><Chevron /></span>
+        </button>
       </div>
-      {pager}
-    </>
+      {list}
+    </li>
+  );
+}
+
+function Group({ group, sources, scope }: { group: GroupDef; sources: Record<SourceId, Source>; scope: string }) {
+  const phone = useIsPhone();
+  const boards = BOARDS.filter(b => b.group === group.id);
+  const [first, ...others] = boards;
+  const source = sources[first.source];
+  const rows = ranked(source.rows, first);
+  const lines = (list: BoardDef[]) => <ol className="rc-lines">{list.map(b => <Line key={b.id} board={b} source={sources[b.source]} />)}</ol>;
+  if (phone) return <Section id={group.id} title={group.title} scope={scope}>{lines(boards)}</Section>;
+  return (
+    <Section id={group.id} title={group.title} question={group.question} scope={scope}>
+      <div className="rc-group">
+        <div>
+          <h3 className="rc-first">{first.title}</h3>
+          {source.pending && <Skeleton label={`Loading: ${first.title}`}>{Array.from({ length: TOP }, (_, i) => <SkelBar key={i} height={22} style={{ margin: '0 0 25px' }} />)}</Skeleton>}
+          {source.error && <BlockError message={`${first.title} did not load`} onRetry={source.retry} />}
+          {!source.pending && !source.error && (rows.length ? <TopTen board={first} rows={rows} /> : <p className="cv-quiet">Nobody qualifies.</p>)}
+        </div>
+        <div>
+          <p className="rc-legend cv-note" aria-hidden="true"><span><i />second place</span><span><i />the lead over it</span></p>
+          {lines(others)}
+        </div>
+      </div>
+    </Section>
   );
 }
 
 export default function RecordsPage() {
   const defaults = useMemo<Filters>(() => ({ tour: 'M', surface: 'All', level: 'All Tour', from: SEASON, to: SEASON }), []);
   const { filters, setFilters, resetFilters } = useFilters(defaults);
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const phone = useIsPhone();
   const board = boardById(params.get('board'));
   useDocumentTitle(board ? board.title : 'Records');
   const sources = useSources(filters);
-  const active = countActive(filters, defaults);
-  const summary = [filters.tour === 'F' ? 'WTA' : 'ATP', describeFilters(filters, 'All matches', [1968, SEASON])].join(' · ');
-  const settled = Object.values(sources).every(s => !s.pending);
-  const empty = settled && Object.values(sources).every(s => !s.error && !s.rows.length);
 
-  const open = (id: string | null) => setParams(prev => {
-    const next = new URLSearchParams(prev);
-    next.delete('sort');
-    next.delete('dir');
-    if (id) next.set('board', id); else next.delete('board');
-    return next;
-  });
+  const words = describeFilters(filters, 'All matches', [1968, SEASON]);
+  const summary = `${tourLabel(filters.tour)} · ${words}`;
+  const all = Object.values(sources);
+  const empty = all.every(s => !s.pending && !s.error && !s.rows.length);
+  const oneSeason = filters.from != null && filters.from === filters.to;
+
+  const bar = (
+    <div className="cv-wrap rc-filters">
+      <FilterBar
+        value={filters}
+        onChange={setFilters}
+        onReset={resetFilters}
+        active={countActive(filters, defaults)}
+        showTour
+        summary={phone ? words : summary}
+        detail={board ? board.foot : `${BOARDS.length} measures`}
+        yearMin={1968}
+        yearMax={SEASON}
+      >
+        <span className="rc-copy"><CopyButton /></span>
+      </FilterBar>
+    </div>
+  );
+  if (board) return <BoardPage key={board.id} board={board} source={sources[board.source]} scope={summary} filters={bar} onReset={resetFilters} />;
 
   return (
-    <main className="cv-main">
-      <section className="rc-top">
-        {board && <button type="button" className="rc-back" onClick={() => open(null)}>← All records</button>}
-        <h1 className="cv-h1">{board ? board.title : 'Records'}</h1>
-        <p className="cv-lede" style={{ margin: '6px 0 0', fontSize: 17 }}>
-          {board ? `The full ${board.source === 'activity' ? 'results' : board.source} table behind the board. Sort by any column.` : 'Who leads the tour at everything, for any season, surface or level.'}
-        </p>
-        <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}><CopyButton /></div>
-      </section>
-      <div className="cv-filterbar--bleed" style={{ position: 'sticky', top: 0, zIndex: 30 }}>
-        <FilterBar
-          value={filters}
-          onChange={setFilters}
-          onReset={resetFilters}
-          active={active}
-          showTour
-          summary={summary}
-          detail={board ? board.foot : `${BOARDS.length} leaderboards`}
-          yearMin={1968}
-          yearMax={SEASON}
-        />
-      </div>
-      {empty && (
-        <EmptyState title={`No leaderboards for ${summary}`} action={<button type="button" className="cv-btn cv-btn--primary" onClick={resetFilters}>Reset filters</button>}>
-          Nobody meets the minimum number of matches under these filters. Widen the years or the level.
-        </EmptyState>
-      )}
-      {!empty && board && (
-        <section style={{ padding: '28px 0' }}>
-          <FullTable key={board.id} board={board} source={sources[board.source]} />
-        </section>
-      )}
-      {!empty && !board && GROUPS.map(g => (
-        <section key={g.id} style={{ padding: '36px 0 8px' }} aria-labelledby={`rc-${g.id}`}>
-          <h2 id={`rc-${g.id}`} className="cv-h2" style={{ marginBottom: 16 }}>{g.title}</h2>
-          <div className="rc-grid">
-            {BOARDS.filter(b => b.group === g.id).map(b => (
-              <Board key={b.id} board={b} source={sources[b.source]} onOpen={() => open(b.id)} />
-            ))}
+    <main>
+      <div className="cv-court on-field">
+        <div className="cv-wrap rc-intro">
+          <h1 className="cv-h1">Records</h1>
+          <p>Who leads {oneSeason ? 'the season' : 'the tour'}, on {BOARDS.length} measures</p>
+        </div>
+        <div className="cv-line" />
+        {empty ? (
+          <div className="cv-wrap rc-empty" role="status">
+            <div>
+              <h2>Nobody qualifies</h2>
+              <p>No player has enough matches under these filters: {summary}. Widen the years or the level.</p>
+            </div>
+            <button type="button" className="cv-btn cv-btn--solid" onClick={resetFilters}>Clear filters</button>
           </div>
-        </section>
-      ))}
+        ) : <Hero sources={sources} />}
+        <div className="cv-line" />
+        {bar}
+      </div>
+      {!empty && (
+        <>
+          <PageStrip name={summary} items={GROUPS.map(g => ({ id: g.id, label: g.title, short: g.short }))} inline />
+          {GROUPS.map(g => <Group key={g.id} group={g} sources={sources} scope={summary} />)}
+          {phone && (
+            <p className="cv-wrap cv-note rc-note">
+              Counting boards need {MIN_COUNT_MATCHES} matches; rate boards need {MIN_RATE_MATCHES} matches with point data. Open a line for its top ten.
+            </p>
+          )}
+        </>
+      )}
     </main>
   );
 }

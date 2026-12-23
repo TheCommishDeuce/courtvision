@@ -18,21 +18,28 @@ describe.each([false, true])('MatchRow (card=%s)', card => {
     renderAt(<MatchRow m={fromWinnerLoser(row, 'Jannik Sinner')} card={card} />);
     expect(screen.getByText('Carlos Alcaraz')).toHaveAttribute('href', '/player/carlos-alcaraz');
     expect(screen.getByText('Roland Garros')).toHaveAttribute('href', '/tournament/roland-garros/2025?tour=M');
-    expect(screen.getByLabelText('Lost')).toBeInTheDocument();
-    expect(screen.getByText('5:29')).toBeInTheDocument();
-    expect(screen.getByText('(2)')).toBeInTheDocument();
+    expect(screen.getByText(/5:29$/)).toBeInTheDocument();
+    expect(screen.getByText('Carlos Alcaraz d. Jannik Sinner 4-6 6-7(4) 6-4 7-6(3) 7-6(2)')).toBeInTheDocument();
 
     const toggle = screen.getByRole('button', { name: /Match statistics/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('table', { name: 'Match statistics' })).toBeInTheDocument();
-    expect(screen.getByText('63.6% · 70/110')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Point statistics' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /1st serve in/ })).toHaveTextContent('63.6%');
+    expect(screen.getByText('70/110')).toBeInTheDocument();
   });
 
-  it('says when a match has no point statistics', () => {
+  it('notes an upset only when the ranks are far apart', () => {
+    const { unmount } = renderAt(<MatchRow m={fromWinnerLoser({ ...row, is_upset: true })} card={card} />);
+    expect(screen.queryByText(/^upset/)).toBeNull();
+    unmount();
+    renderAt(<MatchRow m={fromWinnerLoser({ ...row, winner_rank: 120, loser_rank: 4, is_upset: true })} card={card} />);
+    expect(screen.getByText('upset +116')).toBeInTheDocument();
+  });
+
+  it('offers no statistics for a match without them', () => {
     renderAt(<MatchRow m={fromWinnerLoser({ ...row, winner_pts: null, loser_pts: null })} card={card} />);
-    fireEvent.click(screen.getByRole('button', { name: /Match statistics/ }));
-    expect(screen.getByText('No point statistics for this match.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Match statistics/ })).toBeNull();
   });
 });

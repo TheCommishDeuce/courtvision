@@ -23,7 +23,7 @@ export interface LevelOption {
 
 const COMMON_HEAD: LevelOption[] = [
   { value: 'All', label: 'All levels', summary: '' },
-  { value: 'All Tour', label: 'Tour level (all main-tour events)', summary: 'Tour level' },
+  { value: 'All Tour', label: 'Tour level', summary: 'Tour level' },
   { value: 'Grand Slam', label: 'Grand Slam', summary: 'Grand Slams' },
 ];
 
