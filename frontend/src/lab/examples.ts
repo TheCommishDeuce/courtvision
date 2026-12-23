@@ -5,8 +5,6 @@ export interface LabExample {
   id: string;
   question: string;
   teaser: string;
-  /** The teaser's answer: a score, or figures and words ("17 years old"). */
-  evidence: string;
   sql: string;
 }
 
@@ -23,7 +21,7 @@ export function parseExamples(text: string): LabExample[] {
         .filter(l => !l.startsWith('-- @'))
         .join('\n')
         .trim();
-      return { id, question: tag('question'), teaser: tag('teaser'), evidence: tag('evidence'), sql };
+      return { id, question: tag('question'), teaser: tag('teaser'), sql };
     });
 }
 

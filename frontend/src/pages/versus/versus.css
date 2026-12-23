@@ -1,253 +1,52 @@
-/* Matchup: layout only. Player A is ink, player B the second tone. */
-
-[data-tone='a'] { --tone: var(--ink); }
-[data-tone='b'] { --tone: var(--second); }
-
-/* ── The field: two halves of a court ───────────────────────────────────── */
-
-.vs-halves { --edge-gutter: max(var(--gutter), calc(50vw - 624px)); position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* The halves sit in .cv-court; the net between them is 6 px. */
-/* Both name bars are as tall as the taller one. */
-.vs-halves > div { grid-row: span 2; display: grid; grid-template-rows: subgrid; }
-.vs-halves > div:not(:last-of-type) { border-right: 3px solid var(--paint); }
-.vs-halves > div:last-of-type { border-left: 3px solid var(--paint); }
-.vs-swap {
-  position: absolute; z-index: 1; left: calc(50% - 22px); top: 20px; width: 44px; height: 44px; border: 0; padding: 0;
-  background: var(--paint); color: var(--surround); display: grid; place-items: center;
+/* Matchup (prototype/Versus.dc.html). */
+.vs-picker { padding: clamp(24px, 4vw, 40px) 0 24px; }
+.vs-slots { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: end; }
+.vs-slot-label { font-size: 12px; color: var(--ink2); margin-bottom: 4px; }
+.vs-slot-search { height: 48px; font-size: 16px; }
+.vs-slot {
+  width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; text-align: left;
 }
-.vs-swap:hover { background: var(--quiet); }
-.vs-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 84px; padding-block: 8px; }
-.vs-head[data-side='a'] { flex-direction: row-reverse; padding-inline: var(--edge-gutter) 44px; text-align: right; }
-.vs-head[data-side='b'] { padding-inline: 44px var(--edge-gutter); }
-.vs-head > .cv-d { font-size: var(--s5); line-height: 1.1; letter-spacing: -0.01em; min-width: 0; }
-.vs-head > .cv-d .cv-n { display: inline-block; padding-block: 8px; text-decoration-thickness: 3px; text-underline-offset: 6px; }
-.vs-head--edit > :first-child { flex: 1; min-width: 0; text-align: left; }
-.vs-tally { border-top: 3px solid var(--paint); display: grid; min-height: 268px; }
-.vs-tally[data-side='a'] { grid-template-columns: 18fr 21fr; padding-left: var(--edge-gutter); }
-.vs-tally[data-side='b'] { grid-template-columns: 21fr 18fr; padding-right: var(--edge-gutter); }
-.vs-numeral { font-size: min(236px, 18.4vw); line-height: 0.86; letter-spacing: -0.045em; padding-block: 28px 38px; white-space: nowrap; }
-.vs-tally[data-side='a'] > .vs-numeral { text-align: right; padding-right: 22px; border-left: 3px solid var(--paint); }
-.vs-tally[data-side='b'] > .vs-numeral { order: -1; padding-left: 18px; border-right: 3px solid var(--paint); }
-.vs-halves[data-wide='true'] .vs-tally[data-side='a'] { grid-template-columns: 15fr 24fr; }
-.vs-halves[data-wide='true'] .vs-tally[data-side='b'] { grid-template-columns: 24fr 15fr; }
-.vs-halves[data-wide='true'] .vs-numeral { font-size: min(190px, 14.8vw); padding-block: 26px; }
-.vs-halves[data-wide='true'] .vs-tally { min-height: 236px; }
-.vs-halves[data-wide='true'] .vs-fact { padding-bottom: 32px; }
-.vs-numeral-wait { display: inline-block; width: 0.6em; height: 0.8em; background: var(--quiet); opacity: 0.4; }
-.vs-fact { align-self: end; padding-bottom: 40px; color: var(--quiet); }
-.vs-tally[data-side='a'] > .vs-fact { padding-right: 20px; }
-.vs-tally[data-side='b'] > .vs-fact { padding-left: 20px; }
-.vs-fact > .cv-d { font-size: var(--s4); line-height: 1.2; margin-bottom: 6px; color: var(--paint); }
-
-.vs-filters .cv-filters { padding-block: 16px; }
-.vs-copy { margin-left: auto; display: flex; gap: 8px; }
-.vs-never { display: flex; flex-wrap: wrap; gap: 24px 56px; align-items: flex-end; justify-content: space-between; padding-block: 52px; }
-.vs-never > div { flex: 1 1 560px; min-width: 0; }
-.vs-intro { padding-block: 44px 40px; }
-.vs-intro .cv-lede { max-width: 36em; }
-.vs-halves--pick > div { min-height: 190px; display: grid; align-items: center; }
-.vs-head--pick { display: block; }
-.vs-halves--pick .vs-head[data-side='a'] { text-align: left; }
-.vs-halves--pick .vs-head[data-side='a']:not(.vs-head--pick) { flex-direction: row; }
-.vs-head--pick > p { padding-bottom: 8px; }
-
-/* ── Where they've met ──────────────────────────────────────────────────── */
-
-.vs-where { width: 100%; }
-.vs-tallies { margin-top: 14px; }
-.vs-tallies > h3 { font-size: 15px; border-bottom: 1px solid var(--rule); padding-bottom: 5px; display: flex; justify-content: space-between; }
-.vs-tallies > h3 > :last-child { font-weight: 400; font-size: 13px; color: var(--ink2); }
-.vs-tallies > ol > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; align-items: center; padding: 9px 0 4px; }
-.vs-tallies .vs-blocks { grid-column: 1 / -1; grid-row: 2; }
-.vs-tallies > ol > li > :last-child { text-align: right; }
-.vs-blocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); position: relative; min-height: 18px; }
-.vs-blocks::after { content: ''; position: absolute; left: calc(50% - 1px); top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
-.vs-blocks > span { display: flex; flex-direction: column; gap: 3px; justify-content: center; }
-.vs-blocks > span > span { display: flex; gap: 3px; }
-.vs-blocks > [data-tone='a'] { padding-right: 4px; }
-.vs-blocks > [data-tone='a'] > span { justify-content: flex-end; }
-.vs-blocks > [data-tone='b'] { padding-left: 4px; }
-.vs-blocks i { flex: 0 1 9px; height: 18px; background: var(--tone); }
-.vs-where--many { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 48px; }
-.vs-where--many .vs-tallies { margin-top: 0; }
-.vs-where--many .vs-tallies > ol { padding-top: 6px; }
-.vs-where--many .vs-tallies > ol > li { grid-template-columns: 112px minmax(0, 1fr) 52px; gap: 0 8px; min-height: 44px; padding: 4px 0; }
-.vs-where--many .vs-blocks { grid-column: 2; grid-row: 1; min-height: 25px; }
-.vs-where--many .vs-blocks i { height: 11px; }
-
-.vs-inner > h2 { font-size: var(--s4); line-height: 1.15; }
-.vs-inner > p.cv-quiet { margin: 8px 0 20px; }
-.vs-key { font-size: 13px; display: flex; align-items: center; gap: 7px; }
-.vs-key > i { width: 9px; height: 16px; background: var(--tone); }
-.vs-lead { padding-right: 132px; }
-.vs-plot { position: relative; margin: 4px 0; }
-.vs-plot > svg, .vs-lying-plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.vs-plot > .vs-level { position: absolute; left: 0; right: 0; height: 5px; margin-top: -2px; background: var(--under); }
-.vs-level-name { position: absolute; left: calc(100% + 12px); transform: translateY(-50%); font-size: 13px; color: var(--ink2); }
-.vs-plot > .cv-d { position: absolute; font-size: 17px; line-height: 1; white-space: nowrap; pointer-events: none; }
-.vs-plot > .vs-now { left: calc(100% + 12px); transform: translateY(-50%); }
-.vs-marks { position: absolute; inset: 0; display: grid; }
-.vs-marks > a { position: relative; color: inherit; }
-.vs-marks > a > span { position: absolute; left: 50%; transform: translate(-50%, -50%); line-height: 0; background: var(--ground); padding: 3px; }
-.vs-marks[data-many='true'] > a > span { padding: 0; background: none; }
-.vs-marks > a:hover > span { outline: 2px solid var(--act); }
-.vs-marks > a:focus-visible { outline: none; }
-.vs-marks > a:focus-visible > span { outline: 3px solid var(--focus); }
-.vs-dot { display: block; width: 9px; height: 9px; border: 2px solid var(--ink); }
-.vs-years { position: relative; height: 22px; border-top: 1px solid var(--rule); margin-top: 10px; font-size: 13px; color: var(--ink2); }
-.vs-years > span { position: absolute; top: 4px; border-left: 2px solid var(--edge); padding-left: 5px; line-height: 1.1; min-height: 14px; }
-.vs-years > span[data-end='true'] { border-left: 0; padding-left: 0; border-right: 2px solid var(--edge); padding-right: 5px; }
-.vs-note { margin-top: 12px; }
-.vs-edges { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px 40px; margin-top: 28px; }
-.vs-edges > div { border-top: 1px solid var(--rule); padding-top: 12px; min-width: 0; max-width: 560px; }
-.vs-edges > div > p { padding-bottom: 16px; }
-
-/* A long rivalry on a phone: the same line, turned on its side. */
-.vs-lying-keys { display: flex; justify-content: space-between; padding: 14px 0 8px 44px; }
-.vs-lying { position: relative; }
-.vs-lying-year { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
-.vs-lying-year > span { position: absolute; font-size: 13px; line-height: 14px; color: var(--ink2); background: var(--ground); padding-right: 6px; }
-.vs-lying-plot { position: absolute; left: 44px; right: 6px; top: 0; bottom: 0; }
-.vs-lying-plot > .vs-level { position: absolute; top: 0; bottom: 0; width: 5px; margin-left: -2px; background: var(--under); }
-.vs-lying-plot .vs-marks > a > span { top: 50%; left: auto; padding: 0; background: none; }
-.vs-lying-plot > .cv-d { position: absolute; transform: translateY(-50%); font-size: 13px; line-height: 1; background: var(--ground); padding: 3px 4px; pointer-events: none; }
-.vs-lying-end { font-size: 17px; padding: 10px 0 0 44px; }
-
-/* ── Every meeting ──────────────────────────────────────────────────────── */
-
-.vs-setkeys { display: flex; gap: 22px; }
-.vs-setkeys > span { display: inline-flex; align-items: center; gap: 8px; }
-.vs-setkeys .cv-c { width: 26px; height: 22px; line-height: 22px; }
-.vs-meeting-heads, .vs-meeting { display: grid; grid-template-columns: minmax(0, 30fr) minmax(0, 18fr) minmax(0, 30fr); }
-.vs-meeting-heads { font-size: 17px; padding-bottom: 10px; }
-.vs-meeting-heads > :first-child { text-align: right; padding-right: 22px; }
-.vs-meeting-heads > :last-child { padding-left: 22px; }
-.vs-meeting { border-top: 1px solid var(--rule); align-items: center; }
-.vs-meeting-sets { padding: 18px 22px; min-width: 0; grid-row: 1; }
-.vs-meeting-sets .cv-sets { --w: 32px; }
-.vs-meeting[data-side='a'] > .vs-meeting-sets { border-right: 9px solid var(--ink); }
-.vs-meeting[data-side='b'] > .vs-meeting-sets { border-left: 9px solid var(--second); grid-column: 3; }
-.vs-meeting-event { grid-row: 1; grid-column: 2; text-align: center; padding: 8px; min-width: 0; }
-.vs-meeting-event .cv-n { font-size: 17px; display: inline-block; padding-block: 10px; }
-.vs-meeting-more { grid-row: 1; padding-inline: 8px; }
-.vs-meeting[data-side='a'] > .vs-meeting-more { grid-column: 3; }
-.vs-meeting[data-side='b'] > .vs-meeting-more { grid-column: 1; justify-self: end; }
-.vs-stats { grid-column: 1 / -1; padding: 6px 0 28px; }
-.vs-meeting > .vs-stats { width: min(100%, 760px); margin-inline: auto; }
-.vs-meeting--card { border-top: 1px solid var(--rule); padding-block: 8px 14px; }
-.vs-meeting--card[data-side='a'] > div { border-left: 9px solid var(--ink); padding-left: 12px; }
-.vs-meeting--card[data-side='b'] > div { border-right: 9px solid var(--second); padding: 0 12px 0 21px; }
-.vs-meeting--card[data-side='b'] .cv-match-meta > .cv-icon-btn { margin-right: 0; }
-.vs-all { border-top: 1px solid var(--rule); padding-top: 20px; text-align: center; }
-
-/* ── Two careers ────────────────────────────────────────────────────────── */
-
-.vs-careers { table-layout: fixed; }
-.vs-careers thead th { width: 38.46%; font-size: 17px; font-weight: 400; padding: 0 22px 10px; vertical-align: bottom; }
-.vs-careers thead th:first-child { text-align: right; padding-left: 0; }
-.vs-careers thead th:nth-child(2) { width: 23.08%; padding-inline: 0; font-size: 13px; color: var(--ink2); text-align: center; }
-.vs-careers thead th:last-child { text-align: left; padding-right: 0; }
-.vs-careers tbody > tr > * { border-top: 1px solid var(--rule); height: 54px; padding: 0; }
-.vs-careers tbody th { font-weight: 600; line-height: 1.25; text-align: center; }
-.vs-careers td:first-child { padding-right: 22px; }
-.vs-careers td:last-child { padding-left: 22px; }
-.vs-career { display: flex; align-items: center; gap: 12px; }
-.vs-career[data-side='a'] { flex-direction: row-reverse; }
-.vs-career > .cv-d { font-size: var(--s4); min-width: 92px; color: var(--ink2); }
-.vs-career[data-side='a'] > .cv-d { text-align: right; }
-.vs-career > .cv-d[data-ahead='true'] { color: var(--ink); }
-.vs-gap { display: flex; align-items: center; gap: 12px; font-size: 13px; flex-direction: inherit; }
-.vs-gap > i { height: 16px; flex: none; background: var(--tone); }
-
-.vs-apart { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 28px 48px; }
-.vs-apart p { display: flex; justify-content: space-between; gap: 14px; font-size: 17px; padding-bottom: 12px; }
-.vs-apart .cv-bar { height: 22px; }
-.vs-apart .cv-bar > i { background: var(--tone); }
-.vs-apart .cv-bar > i[data-low='true'] { background: var(--ground); border-color: var(--tone); }
-
-/* ── Popular rivalries ──────────────────────────────────────────────────── */
-
-.vs-rivalries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }
-.vs-rivalries > li { border-top: 1px solid var(--rule); }
-.vs-rivalries a {
-  display: grid; grid-template-columns: minmax(0, 1fr) 124px minmax(0, 1fr) 40px; gap: 0 8px; align-items: center; min-height: 72px;
-  font-size: 17px; text-decoration: none; color: var(--ink2);
+.vs-slot-name { font-size: clamp(17px, 2.4vw, 22px); font-weight: 700; letter-spacing: -0.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-slot-change { font-size: 13px; color: var(--acc); flex: none; }
+.vs-swap { width: 44px; height: 48px; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; font-size: 18px; color: var(--ink); }
+.vs-swap:disabled { opacity: 0.4; cursor: default; }
+.vs-rivalries { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.vs-rivalry {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 16px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--ink);
 }
-.vs-rivalries a > :first-child { text-align: right; }
-.vs-rivalries a > .cv-d { text-align: center; font-size: var(--s4); font-weight: 400; color: var(--ink); }
-.vs-rivalries a > [data-ahead='true'] { font-weight: 700; color: var(--ink); }
-.vs-rivalries a > small { font-size: 13px; text-align: right; }
-.vs-rivalries a:hover { background: var(--band); color: var(--ink); }
+.vs-rivalry:hover { border-color: var(--ink2); text-decoration: none; }
 
-/* ── Narrower ───────────────────────────────────────────────────────────── */
+.vs-head { padding: 40px 0 36px; }
+.vs-score-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: clamp(10px, 3vw, 32px); align-items: end; }
+.vs-name { display: block; font-size: clamp(18px, 3vw, 28px); color: var(--ink); overflow-wrap: anywhere; }
+.vs-leads { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--acc); }
+.vs-score { display: flex; align-items: baseline; gap: clamp(8px, 2vw, 20px); font-size: clamp(56px, 11vw, 120px); font-weight: 800; letter-spacing: -0.04em; line-height: 0.9; }
+.vs-score-dash { font-size: 0.4em; color: var(--ink2); font-weight: 400; }
+.vs-sub { text-align: center; margin: 14px 0 0; font-size: 14px; color: var(--ink2); }
+.vs-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px 28px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line2); }
+.vs-fact-v { font-size: 17px; font-weight: 600; }
 
-@media (max-width: 999px) {
-  .vs-setkeys { margin-bottom: 4px; }
-  .vs-rivalries { gap: 0 24px; }
-  .vs-rivalries a { grid-template-columns: minmax(0, 1fr) 100px minmax(0, 1fr); }
-  .vs-rivalries a > small { grid-column: 1 / -1; text-align: center; margin-top: -14px; }
-  .vs-career { flex-wrap: wrap; gap: 2px 12px; padding-block: 8px; }
-}
+.vs-splits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 28px 56px; }
+.vs-split-row { display: grid; grid-template-columns: minmax(90px, 1fr) 34px minmax(0, 2fr) 34px; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: 15px; }
+.vs-split-row--head { padding: 0 0 6px; border-bottom: 1px solid var(--ink); font-size: 12px; color: var(--ink2); }
+.vs-split-bar { display: flex; height: 10px; gap: 2px; }
+.vs-split-bar > span { border-radius: 1px; }
 
-@media (max-width: 999px) and (min-width: 760px) {
-  .vs-where { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
-  .vs-where--many .vs-tallies > ol > li { grid-template-columns: 96px minmax(0, 1fr) 48px; }
-  .vs-where--many .vs-blocks > span > span { gap: 2px; }
-}
+.vs-mom { display: flex; gap: 10px; }
+.vs-mom-axis { flex: none; display: flex; flex-direction: column; justify-content: space-between; height: 88px; font-size: 12px; font-weight: 600; text-align: right; width: 72px; overflow-wrap: anywhere; }
+.vs-mom-list { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 4px; }
+.vs-mom-item { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
+.vs-mom-cell { display: grid; grid-template-rows: 42px 4px 42px; text-decoration: none; }
+.vs-mom-cell:hover { text-decoration: none; opacity: 0.85; }
+.vs-mom-cell > span { border-radius: 2px; font-size: 11px; font-weight: 700; display: grid; place-items: center; overflow: hidden; }
+.vs-mom-line { border-top: 1px solid var(--ink); margin-top: 2px; }
+.vs-mom-year { font-size: 11px; color: var(--ink2); text-align: center; margin-top: 4px; white-space: nowrap; overflow: hidden; }
 
-@media (max-width: 759px) {
-  .vs-halves { grid-template-columns: minmax(0, 1fr); }
-  .vs-halves > div:not(:last-of-type) { border-right: 0; border-bottom: 6px solid var(--paint); }
-  .vs-halves > div:last-of-type { border-left: 0; }
-  .vs-swap { left: auto; right: 16px; top: calc(50% - 22px); }
-  .vs-halves > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: none; gap: 0 8px; align-items: center; padding: 18px 16px 20px; min-height: 176px; }
-  .vs-halves > div > .vs-head { display: block; padding: 0; min-height: 0; grid-column: 1; text-align: left; align-self: end; }
-  .vs-head > .cv-btn { margin: 4px 0 14px; }
-  .vs-halves > div > .vs-head--edit, .vs-halves > div > .vs-head--pick { grid-column: 1 / -1; }
-  .vs-halves > div > .vs-tally { display: contents; }
-  .vs-tally > .vs-fact { padding: 0 !important; grid-column: 1; align-self: start; font-size: 13px; }
-  .vs-fact > .cv-d { font-size: 17px; margin-bottom: 3px; }
-  .vs-tally > .vs-numeral { grid-column: 2; grid-row: 1 / span 2; border: 0 !important; padding: 0 !important; font-size: min(120px, 31vw); line-height: 0.8; text-align: right; order: 0 !important; }
-  .vs-halves[data-wide='true'] .vs-numeral { font-size: min(112px, 28vw); letter-spacing: -0.06em; }
-  .vs-halves[data-wide='true'] .vs-tally { min-height: 0; }
-  .vs-halves--pick > div { min-height: 130px; }
-
-  .vs-copy { margin: 0; display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .vs-filters .cv-filters { padding-block: 14px; gap: 8px; }
-  .vs-never { padding-block: 28px; }
-  .vs-intro { padding-block: 26px 28px; }
-
-  .vs-where { width: 100%; }
-  .vs-where--many { grid-template-columns: minmax(0, 1fr); }
-  .vs-tallies > ol { padding-top: 6px; }
-  .vs-tallies > ol > li, .vs-where--many .vs-tallies > ol > li { grid-template-columns: 112px minmax(0, 1fr) 46px; gap: 0 8px; min-height: 40px; padding: 3px 0; }
-  .vs-tallies .vs-blocks { grid-column: 2; grid-row: 1; }
-  .vs-where--many .vs-blocks i { flex-basis: 6px; }
-  .vs-where--many .vs-blocks > span > span { gap: 2px; }
-  .vs-halves > div { grid-row: auto; }
-  .vs-inner { padding-top: 24px; }
-  .vs-inner > p.cv-quiet { margin: 4px 0; }
-  .vs-lead { padding-right: 0; }
-  .vs-level-name { left: auto; right: 0; transform: translateY(-22px); }
-  .vs-plot > .vs-now { left: auto; right: 0; transform: translateY(-32px); }
-  .vs-plot > .vs-now[data-below='true'] { transform: translateY(16px); }
-  .vs-marks > a > span { padding: 1px; }
-  .vs-edges { grid-template-columns: minmax(0, 1fr); }
-  .vs-edges > div > p { padding-bottom: 4px; }
-  .vs-all { display: grid; padding-top: 16px; }
-  .vs-meeting--card .cv-sets { --w: 28px; }
-
-  .vs-careers thead th { width: 34%; padding: 0 8px 10px; }
-  .vs-careers thead th:nth-child(2) { width: 32%; }
-  .vs-careers tbody > tr > * { height: 58px; }
-  .vs-careers td:first-child { padding-right: 8px; }
-  .vs-careers td:last-child { padding-left: 8px; }
-  .vs-career, .vs-career[data-side='a'] { flex-direction: column; flex-wrap: nowrap; gap: 3px; align-items: flex-start; }
-  .vs-career[data-side='a'] { align-items: flex-end; }
-  .vs-career > .cv-d { min-width: 0; }
-  .vs-career > .cv-num { font-size: 13px; }
-  .vs-gap { gap: 6px; flex-direction: row; }
-  .vs-career[data-side='a'] .vs-gap { flex-direction: row-reverse; }
-  .vs-gap > i { height: 8px; }
-  .vs-rivalries { grid-template-columns: minmax(0, 1fr); }
-}
+.vs-careers-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 1.2fr) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: 15px; align-items: center; }
+.vs-careers-row--head { padding: 8px 0; border-bottom: 1px solid var(--ink); font-weight: 700; }
+.vs-careers-row > :first-child { text-align: right; }
+.vs-careers-label { text-align: center; font-size: 13px; color: var(--ink2); }
+.vs-better { font-weight: 700; }
+.vs-meeting:target { outline: 2px solid var(--acc); outline-offset: 2px; }

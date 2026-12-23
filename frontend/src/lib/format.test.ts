@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { began, fmtDate, fmtDayMonth, fmtDuration, fmtInt, fmtPct, fmtRank, fmtRankParen, levelLabel, record, roundName, roundTitle, surname } from './format';
+import { fmtDate, fmtDayMonth, fmtDuration, fmtInt, fmtPct, fmtRank, fmtRankParen, record, roundName } from './format';
 
 describe('format', () => {
   it('formats counts, percentages and dates', () => {
@@ -34,24 +34,7 @@ describe('format', () => {
 
   it('names rounds', () => {
     expect(roundName('QF')).toBe('Quarterfinal');
-    expect(roundName('Q2')).toBe('Qualifying 2');
+    expect(roundName('Q2')).toBe('Qualifying round 2');
     expect(roundName('XX')).toBe('XX');
-  });
-
-  it('keeps the particles of a surname', () => {
-    expect(['Jannik Sinner', 'Alex De Minaur', 'Botic Van De Zandschulp', 'Juan Martin Del Potro', 'Pele', 'Van Rensburg'].map(surname))
-      .toEqual(['Sinner', 'De Minaur', 'Van De Zandschulp', 'Del Potro', 'Pele', 'Rensburg']);
-    expect(roundTitle('SF')).toBe('Semifinals');
-    expect(roundTitle('R32')).toBe('Round of 32');
-  });
-
-  it('names levels, and says that a date is the event’s first day', () => {
-    expect(levelLabel('Masters 1000', 'F')).toBe('WTA 1000');
-    expect(levelLabel('Masters 1000', 'M')).toBe('Masters 1000');
-    expect(levelLabel('QS')).toBe('Other events');
-    expect(levelLabel('Qualifying', 'M')).toBe('Other events');
-    expect(levelLabel('Qualifying', 'F')).toBe('Qualifying');
-    expect(levelLabel(null)).toBe('');
-    expect(began('2025-06-30')).toBe('began 30 Jun 2025');
   });
 });

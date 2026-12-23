@@ -1,4 +1,4 @@
-/** Copy link / Copy citation. */
+/** Copy link / Copy citation (brief 02-shell.md › Shared patterns). */
 import { useEffect, useState } from 'react';
 import { useMetaStats } from '../hooks';
 import { citation } from '../lib/format';
@@ -23,19 +23,18 @@ export default function CopyButton({ what = 'link' }: { what?: 'link' | 'citatio
   }, [state]);
 
   const label = what === 'link' ? 'Copy link' : 'Copy citation';
+  const done = what === 'link' ? 'Link copied' : 'Citation copied';
   return (
     <button
       type="button"
-      className="cv-btn cv-copy"
+      className="cv-btn"
       onClick={async () => {
         const url = window.location.href;
         const ok = await copy(what === 'link' ? url : citation(url, data?.data_through));
         setState(ok ? 'done' : 'failed');
       }}
     >
-      {/* The idle label keeps the button's width while the answer shows. */}
-      <span aria-hidden={state !== 'idle'} style={state === 'idle' ? undefined : { visibility: 'hidden' }}>{label}</span>
-      <span aria-live="polite" className="cv-copy-said">{state === 'done' ? 'Copied' : state === 'failed' ? 'Copy failed' : ''}</span>
+      <span aria-live="polite">{state === 'done' ? done : state === 'failed' ? 'Copy failed' : label}</span>
     </button>
   );
 }

@@ -1,29 +1,24 @@
 /**
- * Player: /player/:slug. `?tour=` picks between two players who share a slug;
- * filters are surface / level / from / to in the query string. The page opens
- * in the player's best surface, and in the filtered one while filtering.
+ * Player: /player/:slug (brief 03-screens/player.md; prototype/Player.dc.html).
+ * `?tour=` picks between two players who share a slug; filters are
+ * surface / level / from / to in the query string.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
-import { fetchPlayerSummary } from '../../api/client';
-import { resolvePlayer, type DirectoryPlayer } from '../../api/directory';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { fetchSuggestions, resolvePlayer, type DirectoryPlayer } from '../../api/directory';
 import type { PlayerFilterParams } from '../../api/player';
 import FilterBar from '../../components/FilterBar';
-import Missing from '../../components/Missing';
-import PageStrip from '../../components/PageStrip';
-import { BlockError, EmptyState, SkelBar, Skeleton } from '../../components/States';
+import SearchBox from '../../components/SearchBox';
+import { playerItem } from '../../components/searchItems';
+import { BlockError, SkeletonRows } from '../../components/States';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useFilters, type FilterKey } from '../../hooks/useFilters';
-import { usePageField } from '../../hooks/usePageField';
-import { useMetaStats } from '../../hooks';
-import { countActive, describeFilters, toApiParams, type Filters, type Tour } from '../../lib/filters';
-import { record, surname as surnameOf } from '../../lib/format';
-import { isFinished } from '../../lib/playerCharts';
-import { bestSurface, fieldOf, SURFACES } from '../../lib/surface';
-import { RecentMatches, Ranked, ServeReturn } from './Blocks';
-import Career from './Career';
-import { useCareerMatches, useFilteredSummary, type Subject } from './data';
+import { countActive, describeFilters, LEVELS, toApiParams, type Filters, type Tour } from '../../lib/filters';
+import { record } from '../../lib/format';
+import CareerShape from './CareerShape';
+import { Milestones, RecentMatches, ServeReturn, TopN } from './Blocks';
+import { useFilteredSummary } from './data';
 import Form from './Form';
 import Identity from './Identity';
 import Splits from './Splits';
@@ -35,16 +30,43 @@ const CURRENT_YEAR = new Date().getFullYear();
 const asTour = (v: string | null): Tour | undefined => (v === 'M' || v === 'F' ? v : undefined);
 const statusOf = (e: unknown) => (e as { response?: { status?: number } } | null)?.response?.status;
 
-const RECENT = [
-  { id: 'form', label: 'Form' }, { id: 'ranked', label: 'Ranked opponents' }, { id: 'splits', label: 'Splits' },
-  { id: 'career', label: 'Career' }, { id: 'serve', label: 'Serve and return' }, { id: 'matches', label: 'Matches' },
-];
-const LOOKING_BACK = [
-  { id: 'career', label: 'Career' }, { id: 'ranked', label: 'Ranked opponents' }, { id: 'splits', label: 'Splits' },
-  { id: 'serve', label: 'Serve and return' }, { id: 'matches', label: 'Last matches' },
-];
-
-const paramsFor = (player: DirectoryPlayer, f: Filters): PlayerFilterParams => ({ player: player.name, ...toApiParams(f), tour: player.tour });
+function NotFound({ slug }: { slug: string }) {
+  const guess = slug.replace(/-/g, ' ');
+  const q = useQuery({ queryKey: ['suggest-nf', guess], queryFn: () => fetchSuggestions({ q: guess, kind: 'players', limit: 5 }) });
+  // Try the surname alone too, for typos in the first name.
+  const last = guess.split(' ').slice(-1)[0];
+  const q2 = useQuery({
+    queryKey: ['suggest-nf', last], queryFn: () => fetchSuggestions({ q: last, kind: 'players', limit: 5 }),
+    enabled: !!q.data && !q.data.players.length && last !== guess,
+  });
+  const found = q.data?.players.length ? q.data.players : q2.data?.players ?? [];
+  return (
+    <main className="cv-main">
+      <div className="pl-notfound">
+        <p className="cv-eyebrow" style={{ margin: '0 0 8px' }}>Player not found</p>
+        <h1>No player called ‘{slug}’</h1>
+        {found.length > 0 && (
+          <>
+            <p className="cv-muted" style={{ margin: '16px 0 8px' }}>Did you mean</p>
+            <div style={{ borderTop: '1px solid var(--line)' }}>
+              {found.map(p => {
+                const item = playerItem(p);
+                return (
+                  <Link key={item.key} to={item.href} className="pl-suggest">
+                    <span style={{ fontSize: 18, fontWeight: 600 }}>{p.name}</span>
+                    <span className="cv-muted" style={{ fontSize: 14 }}>{item.tag} · {item.sub}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </>
+        )}
+        <p className="cv-muted" style={{ margin: '28px 0 10px' }}>Or search again</p>
+        <div style={{ height: 52, fontSize: 17 }}><SearchBox /></div>
+      </div>
+    </main>
+  );
+}
 
 function PlayerBody({ player, namesakes }: { player: DirectoryPlayer; namesakes: DirectoryPlayer[] }) {
   useDocumentTitle(player.name);
@@ -52,80 +74,62 @@ function PlayerBody({ player, namesakes }: { player: DirectoryPlayer; namesakes:
   const defaults = useMemo<Filters>(() => ({ tour: player.tour, surface: 'All', level: 'All', from: null, to: null }), [player.tour]);
   const { filters, setFilters, resetFilters } = useFilters(defaults, FILTER_KEYS);
   const active = countActive(filters, defaults);
-  const params = useMemo(() => paramsFor(player, filters), [player, filters]);
+  const api = toApiParams(filters);
+  const params: PlayerFilterParams = useMemo(
+    () => ({ player: player.name, tour: player.tour, surface: api.surface, level: api.level, year_min: api.year_min, year_max: api.year_max }),
+    [player.name, player.tour, api.surface, api.level, api.year_min, api.year_max],
+  );
   const filtered = useFilteredSummary(params, active > 0);
-  const career = useCareerMatches(who);
-  const meta = useMetaStats();
-
-  const surface = filters.surface === 'All' ? null : filters.surface;
-  const records = (career.data?.by_surface ?? []).map(r => ({ ...r, surface: r.surface ?? null }));
-  usePageField(fieldOf(surface ?? bestSurface(records)?.surface));
-
-  const surname = surnameOf(player.name);
+  const surname = player.name.split(' ').slice(-1)[0];
   const span: [number, number] = [player.first_year ?? 1968, player.last_year ?? CURRENT_YEAR];
-  const finished = isFinished(career.data?.last20[0]?.date, meta.data?.data_through);
-  const whole = finished ? `whole career, ${span[0]}–${span[1]}` : 'whole career';
-  const words = describeFilters(filters, '', span);
-  const subject: Subject = { who, params, surname, finished, scope: `${player.name} · ${words || whole}` };
+  const summary = describeFilters(filters, `Whole career (${span[0]}–${span[1]})`, span);
+  const scope = [
+    filters.surface === 'All' ? 'All surfaces' : filters.surface,
+    LEVELS[player.tour].find(l => l.value === filters.level)?.summary || 'All levels',
+  ].join(' · ');
+
   const f = filtered.data;
   const empty = active > 0 && f?.total === 0;
-  const surfaceNotes = career.data && Object.fromEntries(SURFACES.map(s => {
-    const r = records.find(x => x.surface === s);
-    if (!r) return [s, null];
-    const rec = record(r.wins, r.total - r.wins);
-    return [s, rec.low ? rec.wl : `${rec.pct} · ${rec.wl}`];
-  }));
-
-  const blocks = {
-    form: <Form key="form" subject={subject} />,
-    ranked: <Ranked key="ranked" subject={subject} />,
-    splits: <Splits key="splits" subject={subject} />,
-    career: <Career key="career" subject={subject} />,
-    serve: <ServeReturn key="serve" subject={subject} />,
-    matches: <RecentMatches key="matches" subject={subject} filters={filters} />,
-  };
-  const items = finished ? LOOKING_BACK : RECENT;
+  const detail = active === 0
+    ? 'Career figures'
+    : f ? (f.total ? `${record(f.wins, f.losses).wl} · ${record(f.wins, f.losses).pct} · ${f.total} matches` : 'No matches') : '…';
+  const emptyWhy = filters.surface !== 'All' && filters.level === 'All' && filters.from == null && filters.to == null
+    ? `${player.name} has never played a match on ${filters.surface.toLowerCase()}.`
+    : `${player.name} has no matches for this combination.`;
 
   return (
-    <main>
-      <div className="cv-court on-field">
-        <Identity who={who} namesakes={namesakes} finished={finished} surface={surface} />
-        <div className="cv-line" />
-        <div className="cv-wrap">
-          <FilterBar
-            value={filters}
-            onChange={setFilters}
-            onReset={resetFilters}
-            active={active}
-            summary={words || `All surfaces, all levels, ${span[0]}–${span[1]}`}
-            detail={f ? `${f.total} matches` : undefined}
-            yearMin={span[0]}
-            yearMax={span[1]}
-            surfaceNotes={surfaceNotes}
-            count={{ key: player.name, of: async d => (await fetchPlayerSummary(paramsFor(player, d))).total }}
-          />
-        </div>
+    <main className="cv-main">
+      <Identity who={who} namesakes={namesakes} />
+      <div className="cv-filterbar--bleed" style={{ position: 'sticky', top: 0, zIndex: 30 }}>
+        <FilterBar
+          value={filters}
+          onChange={setFilters}
+          onReset={resetFilters}
+          active={active}
+          summary={summary}
+          detail={detail}
+          yearMin={span[0]}
+          yearMax={span[1]}
+        />
       </div>
-      <PageStrip name={player.name} items={empty ? items.filter(i => i.id === 'career') : items} />
-      {filtered.isError && (
-        <div className="cv-wrap" style={{ paddingTop: 32 }}><BlockError message="The filtered record did not load" onRetry={() => filtered.refetch()} /></div>
-      )}
+      {filtered.isError && <div style={{ marginTop: 20 }}><BlockError message="The filtered record didn’t load." onRetry={() => filtered.refetch()} /></div>}
       {empty ? (
+        <section className="cv-empty" style={{ borderBottom: '1px solid var(--line)' }}>
+          <h2 className="cv-h2">No matches for {summary}</h2>
+          <p>{emptyWhy} Every filtered block on this page is empty; the milestones below are career figures.</p>
+          <button type="button" className="cv-btn cv-btn--primary" onClick={resetFilters}>Reset filters</button>
+        </section>
+      ) : (
         <>
-          <div className="cv-wrap" style={{ paddingTop: 40 }}>
-            <EmptyState
-              title={`No matches: ${words}`}
-              action={<button type="button" className="cv-btn cv-btn--solid" onClick={resetFilters}>Clear filters</button>}
-            >
-              {surface && filters.level === 'All' && filters.from == null && filters.to == null
-                ? `${player.name} has never played a match on ${surface.toLowerCase()}.`
-                : `${player.name} has no matches for this combination.`}{' '}
-              The career below is not filtered.
-            </EmptyState>
-          </div>
-          <Career subject={{ ...subject, params: who, scope: `${player.name} · ${whole}` }} />
+          <Form params={params} surname={surname} scope={scope} />
+          <CareerShape who={who} params={params} filters={filters} scope={scope} />
+          <TopN params={params} surname={surname} scope={summary} />
+          <Splits params={params} surname={surname} scope={summary} />
+          <ServeReturn who={who} params={params} scope={summary} />
         </>
-      ) : items.map(i => blocks[i.id as keyof typeof blocks])}
+      )}
+      <Milestones who={who} surname={surname} />
+      {!empty && <RecentMatches who={who} params={params} filters={filters} scope={summary} />}
     </main>
   );
 }
@@ -136,21 +140,10 @@ export default function PlayerPage() {
   const tour = asTour(search.get('tour'));
   const q = useQuery({ queryKey: ['resolvePlayer', slug], queryFn: () => resolvePlayer(slug), retry: false });
 
-  if (q.isError && statusOf(q.error) === 404) return <Missing slug={slug} kind="player" />;
-  if (!q.data) {
-    return (
-      <main>
-        <div className="cv-court on-field">
-          <div className="cv-wrap" style={{ paddingBlock: 40, minHeight: 420 }}>
-            {q.isError ? <BlockError message="This player did not load" onRetry={() => q.refetch()} /> : (
-              <Skeleton label="Loading player">
-                <SkelBar width={90} /><SkelBar width="min(420px, 80%)" height={150} style={{ margin: '20px 0' }} /><SkelBar width="min(360px, 70%)" />
-              </Skeleton>
-            )}
-          </div>
-        </div>
-      </main>
-    );
+  if (q.isPending) return <main className="cv-main" style={{ paddingTop: 48 }}><SkeletonRows rows={4} /></main>;
+  if (q.isError) {
+    if (statusOf(q.error) === 404) return <NotFound slug={slug} />;
+    return <main className="cv-main" style={{ paddingTop: 48 }}><BlockError message="This player didn’t load." onRetry={() => q.refetch()} /></main>;
   }
   const all = q.data.players;
   const player = (tour && all.find(p => p.tour === tour)) || all[0];

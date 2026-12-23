@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/** Breakpoints: < 760 phone layout, < 1000 match rows stacked and the header search a sheet. */
+/** Breakpoints from DESIGN.md: < 760 phone layout, < 1000 match rows as cards. */
 export const PHONE_MAX = 759;
 export const CARD_ROWS_MAX = 999;
 

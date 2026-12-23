@@ -1,223 +1,349 @@
 /**
- * Lab: /lab. Six questions with their SQL, an editor to write your own, a
- * builder, and the four tables. The URL holds the query that ran:
- * ?example=<id> or ?sql=<text>; what is typed stays local until it is run.
- * The server's containment (api/routers/query.py) is the real guard; the
- * check here only gives a faster, plainer message.
+ * Lab: /lab (brief 03-screens/lab.md; prototype/Lab.dc.html). Example
+ * questions load and run their SQL; the builder writes SQL into the editor;
+ * results sort client-side and download as CSV. URL: ?example=<id> or
+ * ?sql=<encoded>. The server's containment (api/routers/query.py) is the
+ * real guard; the checks here only give faster, plainer messages.
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { downloadQueryCsv, fetchQuerySchema, runQuery } from '../../api/client';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { downloadQueryCsv, fetchQuerySchema, runQuery, type QueryResult, type QuerySchema } from '../../api/client';
 import CopyButton from '../../components/CopyButton';
-import { Arrow, Chevron, CloseIcon } from '../../components/Icons';
-import Sheet from '../../components/Sheet';
-import { BlockError, SkelBar, Skeleton, SkeletonRows } from '../../components/States';
+import { BlockError, SkeletonRows } from '../../components/States';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useIsPhone } from '../../hooks/useViewport';
+import { buildSql, RELATIONS, type BuilderState, type Relation } from '../../lab/builder';
 import { LAB_EXAMPLES, labExample } from '../../lab/examples';
-import { precheck } from '../../lab/sqlText';
+import { columnMeaning, NAME_COLUMNS, RELATION_TEXT } from '../../lab/schemaText';
+import { MAX_SQL, precheck, tokenize } from '../../lab/sqlText';
+import { LEVELS } from '../../lib/filters';
 import { fmtInt } from '../../lib/format';
-import Builder from './Builder';
-import Editor, { EditorNotes } from './Editor';
-import Results from './Results';
-import Schema from './Schema';
+import { playerPath } from '../../lib/slug';
+import { SURFACES } from '../../lib/surface';
 import './lab.css';
 
-const DEFAULT_SQL = labExample('teens-beat-no1')!.sql;
-const OWN = 'Your own query';
+const DEFAULT_EXAMPLE = 'teens-beat-no1';
+const SEASON = new Date().getFullYear();
+type Cell = string | number | boolean | null;
 
 const errorText = (e: unknown): string => {
   const detail = (e as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-  return typeof detail === 'string' ? detail : 'The query did not run. Check your connection and try again.';
+  if (typeof detail === 'string') return detail;
+  if (detail instanceof Blob) return 'The query failed.';
+  return 'The query didn’t run. Check your connection and try again.';
 };
 
-/** The question being answered: a menu of all six, with a step to either side. */
-function QuestionPicker({ sql, onPick }: { sql: string; onPick: (sql: string) => void }) {
-  const index = LAB_EXAMPLES.findIndex(e => e.sql === sql.trim());
-  const all = LAB_EXAMPLES.length;
-  const question = LAB_EXAMPLES[index]?.question ?? OWN;
-  // From one's own query, "next" is the first question and "previous" the last.
-  const step = (by: 1 | -1) => onPick(LAB_EXAMPLES[(Math.max(index, by === 1 ? -1 : 0) + by + all) % all].sql);
+function Highlighted({ sql }: { sql: string }) {
   return (
-    <>
-      <div className="lab-head">
-        <h1>Lab</h1>
-        <p>Ask the database anything: pick a question, or write your own SQL</p>
-        <span className="lab-steps">
-          <button type="button" className="cv-icon-btn" aria-label="Previous question" onClick={() => step(-1)}><Arrow back /></button>
-          <span className="cv-num">{index < 0 ? `${all} questions` : `${index + 1} of ${all}`}</span>
-          <button type="button" className="cv-icon-btn" aria-label="Next question" onClick={() => step(1)}><Arrow /></button>
-        </span>
+    <pre aria-hidden="true">
+      {tokenize(sql).map((t, i) => (t.kind ? <span key={i} className={`tk-${t.kind}`}>{t.text}</span> : t.text))}
+      {'\n'}
+    </pre>
+  );
+}
+
+function Builder({ onWrite }: { onWrite: (sql: string) => void }) {
+  const [s, setS] = useState<BuilderState>({
+    relation: 'player_match_view', tour: 'M', surface: 'All', level: 'All', from: SEASON - 5, to: SEASON,
+    player: '', order: 'newest', limit: 100,
+  });
+  const set = (patch: Partial<BuilderState>) => setS(prev => ({ ...prev, ...patch }));
+  const years = Array.from({ length: SEASON - 1968 + 1 }, (_, i) => SEASON - i);
+  const matches = s.relation !== 'players';
+  return (
+    <details className="lab-builder">
+      <summary>Build a query</summary>
+      <div className="lab-builder-grid">
+        <label className="cv-field">Relation
+          <select className="cv-select" value={s.relation} onChange={e => set({ relation: e.target.value as Relation })}>
+            {RELATIONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </select>
+        </label>
+        <label className="cv-field">Tour
+          <select className="cv-select" value={s.tour} onChange={e => set({ tour: e.target.value as 'M' | 'F', level: 'All' })}>
+            <option value="M">ATP</option><option value="F">WTA</option>
+          </select>
+        </label>
+        {matches && (
+          <>
+            <label className="cv-field">Surface
+              <select className="cv-select" value={s.surface} onChange={e => set({ surface: e.target.value as BuilderState['surface'] })}>
+                {['All', ...SURFACES].map(x => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </label>
+            <label className="cv-field">Level
+              <select className="cv-select" value={s.level} onChange={e => set({ level: e.target.value })}>
+                {LEVELS[s.tour].map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
+              </select>
+            </label>
+            <label className="cv-field">From
+              <select className="cv-select" value={s.from ?? ''} onChange={e => set({ from: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">Any</option>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </label>
+            <label className="cv-field">To
+              <select className="cv-select" value={s.to ?? ''} onChange={e => set({ to: e.target.value ? Number(e.target.value) : null })}>
+                <option value="">Any</option>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </label>
+            <label className="cv-field">Order
+              <select className="cv-select" value={s.order} onChange={e => set({ order: e.target.value as BuilderState['order'] })}>
+                <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+              </select>
+            </label>
+          </>
+        )}
+        <label className="cv-field">Player name
+          <input className="lab-input" value={s.player} placeholder="e.g. Iga Swiatek" onChange={e => set({ player: e.target.value })} />
+        </label>
+        <label className="cv-field">Limit
+          <select className="cv-select" value={s.limit} onChange={e => set({ limit: Number(e.target.value) })}>
+            {[50, 100, 500, 1000].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        <button type="button" className="cv-btn" onClick={() => onWrite(buildSql(s))}>Write SQL ↓</button>
       </div>
-      <div className="lab-pick">
-        <span className="cv-d" aria-hidden="true">{question}</span>
-        <Chevron />
-        <select aria-label="Question" value={LAB_EXAMPLES[index]?.id ?? ''} onChange={e => onPick(labExample(e.target.value)!.sql)}>
-          {index < 0 && <option value="">{OWN}</option>}
-          {LAB_EXAMPLES.map(e => <option key={e.id} value={e.id}>{e.question}</option>)}
-        </select>
-      </div>
-    </>
+    </details>
+  );
+}
+
+function Schema({ schema, onInsert }: { schema: QuerySchema; onInsert: (text: string) => void }) {
+  return (
+    <div>
+      <h2 className="cv-h3" style={{ fontSize: 18 }}>Schema</h2>
+      <p className="cv-muted" style={{ margin: '0 0 8px', fontSize: 13 }}>Select a column to insert it at the cursor.</p>
+      {schema.relations.map((r, i) => (
+        <details key={r.name} open={i === 0}>
+          <summary>
+            <span className="cv-mono" style={{ fontWeight: 600 }}>{r.name}</span>
+            <span className="cv-muted" style={{ fontSize: 12 }}>{fmtInt(r.rows)} rows</span>
+            <span className="cv-muted" style={{ fontSize: 12, flexBasis: '100%' }}>{RELATION_TEXT[r.name]}</span>
+          </summary>
+          {r.columns.map(c => (
+            <button key={c.name} type="button" className="lab-col" onClick={() => onInsert(c.name)} aria-label={`Insert ${c.name}: ${columnMeaning(c.name)}`}>
+              <span className="lab-col-name">{c.name}</span><span className="lab-col-type">{c.type}</span>
+              <span className="lab-col-mean">{columnMeaning(c.name)}</span>
+            </button>
+          ))}
+        </details>
+      ))}
+    </div>
+  );
+}
+
+function Results({ result }: { result: QueryResult }) {
+  const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
+  const rows = sort
+    ? [...result.rows].sort((a, b) => {
+      const x = a[sort.col];
+      const y = b[sort.col];
+      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * sort.dir;
+    })
+    : result.rows;
+  const numeric = result.columns.map((_, i) => result.rows.some(r => typeof r[i] === 'number'));
+  const cell = (v: Cell, col: string) => {
+    if (v == null) return <span className="lab-null">—</span>;
+    if (NAME_COLUMNS.has(col) && typeof v === 'string') return <Link to={playerPath(v)}>{v}</Link>;
+    if (typeof v === 'number') return Number.isInteger(v) ? v.toLocaleString('en-US') : String(Math.round(v * 1000) / 1000);
+    return String(v);
+  };
+  return (
+    <div className="lab-results">
+      <table>
+        <thead>
+          <tr>
+            {result.columns.map((c, i) => {
+              const on = sort?.col === i;
+              return (
+                <th key={`${c}${i}`} scope="col" aria-sort={on ? (sort!.dir === 1 ? 'ascending' : 'descending') : 'none'} style={{ textAlign: numeric[i] ? 'right' : 'left' }}>
+                  <button type="button" onClick={() => setSort(on ? { col: i, dir: sort!.dir === 1 ? -1 : 1 } : { col: i, dir: numeric[i] ? -1 : 1 })}>
+                    {c}{on ? (sort!.dir === 1 ? ' ↑' : ' ↓') : ''}
+                  </button>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              {r.map((v, j) => (
+                <td key={j} className={result.columns[j] === 'score' ? 'cv-mono' : undefined} style={{ textAlign: numeric[j] ? 'right' : 'left' }}>
+                  {cell(v, result.columns[j])}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
 export default function LabPage() {
+  const [params, setParams] = useSearchParams();
   useDocumentTitle('Lab');
   const phone = useIsPhone();
-  const [params, setParams] = useSearchParams();
-  const asked = labExample(params.get('example'))?.sql ?? (params.get('sql')?.trim() ? params.get('sql')! : DEFAULT_SQL);
-
-  // The editor follows the URL, and is free to differ from it until the next run.
-  const [draft, setDraft] = useState(asked);
-  const [loaded, setLoaded] = useState(asked);
-  const [refused, setRefused] = useState<string | null>(null);
-  if (loaded !== asked) {
-    setLoaded(asked);
-    setDraft(asked);
-    setRefused(null);
-  }
-  const notice = refused ?? precheck(asked);
-
-  const run = useQuery({ queryKey: ['lab', asked], queryFn: () => runQuery(asked), enabled: !precheck(asked), staleTime: Infinity, retry: false, refetchOnWindowFocus: false });
-  const csv = useMutation({ mutationFn: downloadQueryCsv });
+  const initial = labExample(params.get('example')) ?? (params.get('sql') ? null : labExample(DEFAULT_EXAMPLE));
+  const [sql, setSql] = useState(() => initial?.sql ?? params.get('sql') ?? '');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [schemaOpen, setSchemaOpen] = useState(false);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const ref = useRef<HTMLTextAreaElement>(null);
   const schema = useQuery({ queryKey: ['query-schema'], queryFn: fetchQuerySchema, staleTime: Infinity });
-  const limits = schema.data?.limits;
+  const run = useMutation({ mutationFn: (text: string) => runQuery(text) });
+  const csv = useMutation({ mutationFn: (text: string) => downloadQueryCsv(text) });
+  const activeExample = LAB_EXAMPLES.find(e => e.sql === sql.trim());
 
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const answer = useRef<HTMLDivElement>(null);
-  const [drawer, setDrawer] = useState(false);
-  const [building, setBuilding] = useState(false);
-
-  /** On a phone the results sit above the editor, so a run there leads back to them. */
-  const follow = useRef(false);
-  const failed = notice != null || run.isError;
-  useEffect(() => {
-    if (!follow.current || run.isFetching) return;
-    follow.current = false;
-    if (phone && !failed) answer.current?.scrollIntoView?.({ block: 'start' });
-  }, [asked, run.isFetching, phone, failed]);
-
-  const execute = (text: string) => {
+  const execute = (text: string, fromUser = true) => {
     const why = precheck(text);
-    setRefused(why);
-    csv.reset();
-    if (why) return;
-    const example = LAB_EXAMPLES.find(e => e.sql === text.trim());
-    setDraft(text);
-    if (text.trim() === asked.trim()) void run.refetch();
-    setParams(example ? { example: example.id } : { sql: text }, { replace: true, preventScrollReset: true });
+    setNotice(why);
+    setCsvError(null);
+    if (why) {
+      run.reset();
+      return;
+    }
+    run.mutate(text);
+    if (fromUser) {
+      const ex = LAB_EXAMPLES.find(e => e.sql === text.trim());
+      setParams(ex ? { example: ex.id } : { sql: text }, { replace: true });
+    }
   };
-  const runDraft = () => {
-    follow.current = true;
-    execute(draft);
-  };
+
+  // Run what the URL (or the default example) loaded, once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !sql.trim()) return;
+    started.current = true;
+    execute(sql, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- first load only
+  }, []);
 
   const insert = (text: string) => {
-    setDrawer(false);
-    const el = editor.current;
-    const a = el?.selectionStart ?? draft.length;
-    const b = el?.selectionEnd ?? draft.length;
+    const el = ref.current;
+    const a = el?.selectionStart ?? sql.length;
+    const b = el?.selectionEnd ?? sql.length;
+    setSql(sql.slice(0, a) + text + sql.slice(b));
+    setSchemaOpen(false);
     requestAnimationFrame(() => {
       el?.focus();
-      el?.setSelectionRange(a, b);
-      // The browser's own insertion keeps undo working.
-      if (document.execCommand?.('insertText', false, text)) return;
-      setDraft(draft.slice(0, a) + text + draft.slice(b));
-      requestAnimationFrame(() => el?.setSelectionRange(a + text.length, a + text.length));
+      el?.setSelectionRange(a + text.length, a + text.length);
     });
   };
-  const write = (sql: string) => {
-    setDraft(sql);
-    editor.current?.focus();
+
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      execute(sql);
+    } else if (e.key === 'Tab' && !e.shiftKey) {
+      e.preventDefault();
+      insert('  ');
+    } else if (e.key === 'Escape') {
+      e.currentTarget.blur();
+    }
   };
 
   const result = run.data;
-  const changed = draft.trim() !== asked.trim();
-  const sqlBlock = (
-    <section key="sql" className="lab-sql" aria-label="SQL and how to run it">
-      {phone && <><div className="lab-net" aria-hidden="true" /><h2>SQL</h2></>}
-      <Editor sql={draft} onChange={setDraft} onRun={runDraft} onIndent={() => insert('  ')} inputRef={editor} />
-      <div className="lab-bar">
-        <button type="button" className="cv-btn cv-btn--solid lab-run" disabled={run.isFetching} onClick={runDraft}>
-          {run.isFetching ? 'Running…' : <><svg width="11" height="13" viewBox="0 0 11 13" fill="currentColor" aria-hidden="true"><path d="M0 0l11 6.500L0 13z" /></svg>Run</>}
-        </button>
-        <CopyButton />
-        <EditorNotes length={draft.length} seconds={limits?.timeout_seconds ?? 20} touch={phone} />
-      </div>
-      {failed && !run.isFetching && (
-        <div className="lab-error" role="alert">
-          <b>{notice ? 'This can’t run here' : 'The database returned an error'}</b>
-          {notice ? <p>{notice}</p> : <pre>{errorText(run.error)}</pre>}
-        </div>
-      )}
-    </section>
-  );
-  const answerBlock = (!failed || run.isFetching) && (
-    <div key="answer" ref={answer} className="lab-answer">
-      {result && !run.isPending ? (
-        <>
-          <div className="lab-status">
-            <h2 aria-live="polite">{fmtInt(result.row_count)} row{result.row_count === 1 ? '' : 's'}</h2>
-            <span className="cv-quiet">{fmtInt(Math.round(result.elapsed_ms))} ms{result.truncated && ', the first of more'}</span>
-            <button type="button" className="cv-a" disabled={csv.isPending || !result.row_count} onClick={() => csv.mutate(asked)}>
-              {csv.isPending ? 'Preparing the CSV…' : 'Download CSV'}
-            </button>
-          </div>
-          {changed && <p className="cv-note lab-stale">The SQL has changed since these results. Run it to see the new ones.</p>}
-          {csv.isError && <BlockError message="The CSV did not download" onRetry={() => csv.mutate(asked)} />}
-          {result.row_count > 0
-            ? <Results key={asked} result={result} csvRows={limits?.csv_rows ?? 50_000} />
-            : <p className="lab-none">Nothing matches this query.</p>}
-        </>
-      ) : (
-        <>
-          <Skeleton label="Running the query"><SkelBar width={150} height={24} style={{ margin: '14px 0' }} /></Skeleton>
-          <SkeletonRows rows={10} height={42} label="Waiting for rows" />
-        </>
-      )}
-    </div>
-  );
-  const tables = schema.data
-    ? <Schema schema={schema.data} onInsert={insert} />
-    : schema.isError
-      ? <BlockError message="The list of tables did not load" onRetry={() => void schema.refetch()} />
-      : <SkeletonRows rows={6} height={48} label="Loading the tables" />;
+  const lines = sql.split('\n').length;
 
   return (
-    <main>
-      <div className="cv-court on-field">
-        <div className="cv-wrap lab-band"><QuestionPicker sql={asked} onPick={execute} /></div>
-      </div>
-      <div className="cv-wrap lab-body">
-        <div>{phone ? [answerBlock, sqlBlock] : [sqlBlock, answerBlock]}</div>
-        {phone ? (
-          <div className="lab-tools">
-            <button type="button" aria-expanded={building} onClick={() => setBuilding(o => !o)}>
-              <span><b className="cv-d">Build a query</b><small>Choose filters and get the SQL</small></span>
-              <span className="cv-chev"><Chevron /></span>
+    <main className="cv-main cv-main--wide">
+      <section className="lab-top">
+        <h1 className="cv-h1">Lab</h1>
+        <p className="cv-lede" style={{ margin: '6px 0 0', fontSize: 17 }}>Ask the database anything. Start from a question, or write your own SQL.</p>
+        <div className="lab-examples" role="group" aria-label="Example questions">
+          {LAB_EXAMPLES.map(e => (
+            <button key={e.id} type="button" className="lab-example" aria-pressed={activeExample?.id === e.id}
+              onClick={() => { setSql(e.sql); execute(e.sql); }}>
+              {e.question}
             </button>
-            {building && <Builder onWrite={write} />}
-            <button type="button" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
-              <span><b className="cv-d">Tables and columns</b><small>{schema.data?.relations.length ?? 4} tables, opens as a drawer</small></span>
-              <Chevron />
-            </button>
+          ))}
+        </div>
+      </section>
+
+      <div className="lab-layout">
+        <div style={{ minWidth: 0 }}>
+          <Builder onWrite={text => { setSql(text); ref.current?.focus(); }} />
+          <label htmlFor="lab-sql" className="cv-visually-hidden">SQL</label>
+          <div className="lab-editor-wrap">
+            <div className="lab-editor">
+              <Highlighted sql={sql} />
+              <textarea
+                id="lab-sql"
+                ref={ref}
+                value={sql}
+                rows={Math.max(9, lines + 1)}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                wrap="off"
+                aria-describedby="lab-keys"
+                onChange={e => setSql(e.target.value)}
+                onKeyDown={onKeyDown}
+              />
+            </div>
           </div>
-        ) : (
-          <aside aria-label="Help with the SQL">
-            <section><h2>Build a query</h2><Builder onWrite={write} /></section>
-            <section aria-label="Tables and columns"><h2>Tables and columns</h2>{tables}</section>
+          <div className="lab-bar">
+            <button type="button" className="cv-btn cv-btn--primary" onClick={() => execute(sql)} disabled={run.isPending}>
+              {run.isPending ? 'Running…' : 'Run'}
+            </button>
+            <span id="lab-keys" className="cv-muted">⌘ / Ctrl + Enter to run · Tab indents · Esc leaves the editor</span>
+            <span className={sql.length > MAX_SQL ? 'lab-count--over' : 'cv-muted'} style={{ marginLeft: 'auto' }}>
+              {fmtInt(sql.length)} / {fmtInt(MAX_SQL)}
+            </span>
+            <CopyButton />
+            {phone && <button type="button" className="cv-btn" onClick={() => setSchemaOpen(true)}>Schema</button>}
+          </div>
+
+          {notice && (
+            <div className="lab-error" role="alert"><strong>Query not allowed</strong><pre>{notice}</pre></div>
+          )}
+          {run.isError && (
+            <div className="lab-error" role="alert"><strong>The database returned an error</strong><pre>{errorText(run.error)}</pre></div>
+          )}
+          {run.isPending && <div style={{ marginTop: 22 }}><SkeletonRows rows={6} height={36} /></div>}
+          {result && !run.isPending && (
+            <>
+              <div className="lab-status" aria-live="polite">
+                <span>
+                  <strong>{fmtInt(result.row_count)} row{result.row_count === 1 ? '' : 's'}</strong> · {fmtInt(Math.round(result.elapsed_ms))} ms
+                  {result.truncated && <span className="cv-muted"> · showing the first {fmtInt(result.limit)}: download CSV for up to 50,000</span>}
+                </span>
+                <button type="button" className="cv-btn" disabled={csv.isPending || !result.row_count}
+                  onClick={() => csv.mutate(sql, { onError: e => setCsvError(errorText(e)) })}>
+                  {csv.isPending ? 'Preparing CSV…' : 'Download CSV'}
+                </button>
+              </div>
+              {csvError && <BlockError message={csvError} />}
+              {result.row_count > 0 ? <Results key={`${sql}|${result.elapsed_ms}`} result={result} /> : <p className="cv-muted">No rows.</p>}
+            </>
+          )}
+          <p className="lab-limits">
+            Limits: {fmtInt(schema.data?.limits.display_rows ?? 1000)} rows on screen · {fmtInt(schema.data?.limits.csv_rows ?? 50000)} rows per CSV ·
+            {' '}{schema.data?.limits.timeout_seconds ?? 20} s per query · {fmtInt(MAX_SQL)} characters of SQL.
+          </p>
+        </div>
+
+        {!phone && (
+          <aside className="lab-schema" aria-label="Schema">
+            {schema.isPending && <SkeletonRows rows={6} height={32} />}
+            {schema.isError && <BlockError message="The schema didn’t load." onRetry={() => schema.refetch()} />}
+            {schema.data && <Schema schema={schema.data} onInsert={insert} />}
           </aside>
         )}
       </div>
-      {phone && drawer && (
-        <Sheet label="Tables and columns" className="lab-drawer on-ground" onClose={() => setDrawer(false)}>
-          <header>
-            <h2>Tables and columns</h2>
-            <button type="button" className="cv-icon-btn cv-sheet-close" aria-label="Close" onClick={() => setDrawer(false)}><CloseIcon /></button>
-          </header>
-          {tables}
-        </Sheet>
+
+      {phone && schemaOpen && (
+        <div className="lab-drawer" role="dialog" aria-modal="true" aria-label="Schema">
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+            <button type="button" className="cv-btn" onClick={() => setSchemaOpen(false)}>Done</button>
+          </div>
+          {schema.data ? <Schema schema={schema.data} onInsert={insert} /> : <SkeletonRows rows={6} />}
+        </div>
       )}
     </main>
   );

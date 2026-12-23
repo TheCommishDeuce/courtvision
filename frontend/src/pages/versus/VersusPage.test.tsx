@@ -22,7 +22,7 @@ const PEOPLE: Record<string, ReturnType<typeof dir>> = {
   'iga-swiatek': dir('Iga Swiatek', 'F'),
 };
 
-function mockApi({ neverMet = false, older = false } = {}) {
+function mockApi({ neverMet = false } = {}) {
   vi.mocked(get).mockImplementation(async (path: string, params?: object) => {
     const p = params as Record<string, unknown> | undefined;
     if (path.startsWith('/directory/players/')) {
@@ -32,11 +32,6 @@ function mockApi({ neverMet = false, older = false } = {}) {
     }
     if (path === '/h2h') {
       if (neverMet || p?.surface === 'Grass') return V.never_met_example.response;
-      if (older) {
-        const { matches, ...rest } = V.h2h.response;
-        const last = matches.at(-1);
-        return { ...rest, matches: [...matches, { ...last, date: '2022-01-03', year: 2022 }, { ...last, date: '2019-04-01', year: 2019, tournament: 'Villena CH' }] };
-      }
       return V.h2h.response;
     }
     if (path === '/player/summary') return p?.player === 'Carlos Alcaraz' ? V.player_b_summary.response : V.player_a_summary.response;
@@ -70,88 +65,47 @@ describe('VersusPage', () => {
   it('offers popular rivalries when no pair is chosen', () => {
     mockApi();
     renderAt('/versus');
-    expect(screen.getByRole('link', { name: /Sabalenka.*Swiatek/ })).toHaveAttribute('href', '/versus/aryna-sabalenka/iga-swiatek');
-    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: /Sabalenka vs Swiatek/ })).toHaveAttribute('href', '/versus/aryna-sabalenka/iga-swiatek');
   });
 
-  it('keeps the chosen player and asks for the second', async () => {
-    mockApi();
-    renderAt('/versus?a=jannik-sinner');
-    expect(await screen.findByRole('link', { name: 'Jannik Sinner' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Second player' })).toHaveAttribute('placeholder', 'Search ATP players');
-  });
-
-  it('shows the tally, what each side can claim, the splits and both careers', async () => {
+  it('shows the record, leader, facts and splits from the real sample', async () => {
     mockApi();
     renderAt('/versus/jannik-sinner/carlos-alcaraz');
-    expect(await screen.findByRole('heading', { name: 'Jannik Sinner against Carlos Alcaraz: 7–11' })).toBeInTheDocument();
-    expect(screen.getByText('Leads by 4')).toBeInTheDocument();
-    expect(screen.getByText('Won the last 2')).toBeInTheDocument();
+    const score = await screen.findByLabelText('Jannik Sinner 7, Carlos Alcaraz 11');
+    expect(score).toBeInTheDocument();
+    expect(screen.getByText('LEADS')).toBeInTheDocument();
     expect(document.title).toBe('Sinner vs Alcaraz — courtvision');
-    expect(document.documentElement.dataset.field).toBe('hard');
     expect(screen.getByText('First meeting')).toBeInTheDocument();
-    const surface = screen.getByRole('list', { name: 'Meetings by surface' });
-    expect(within(surface).getAllByRole('listitem').map(li => li.textContent?.trim())).toEqual(['Hard3–7', 'Clay2–4', 'Grass2–0']);
-    const careers = await screen.findByRole('table', { name: 'Career comparison' });
-    expect(within(careers).getByRole('row', { name: /Tour titles/ })).toBeInTheDocument();
+    const surface = screen.getByRole('table', { name: 'Head-to-head by surface' });
+    expect(within(surface).getAllByRole('row')).toHaveLength(4); // header + hard, clay, grass
+    expect(screen.getByRole('table', { name: 'Career comparison' })).toBeInTheDocument();
   });
 
-  // The sample holds the last ten; two more put some behind "Show all".
-  it('links every step of the running lead to its meeting, also those not shown yet', async () => {
-    mockApi({ older: true });
-    renderAt('/versus/jannik-sinner/carlos-alcaraz');
-    const chart = await screen.findByRole('group', { name: /^Running lead over 12 meetings/ });
-    const steps = within(chart).getAllByRole('link');
-    expect(steps).toHaveLength(12);
-    expect(document.getElementById('meeting-7')).not.toBeNull();
-    expect(document.getElementById('meeting-11')).toBeNull();
-    expect(steps[0]).toHaveAttribute('href', '#meeting-11'); // The first meeting is the last row.
-    fireEvent.click(steps[0]);
-    expect(document.getElementById('meeting-11')).toHaveTextContent('Villena CH');
-  });
-
-  it('opens a meeting’s statistics', async () => {
+  it('links momentum cells to their meeting rows', async () => {
     mockApi();
     renderAt('/versus/jannik-sinner/carlos-alcaraz');
-    const [toggle] = await screen.findAllByRole('button', { name: /^Match statistics/ });
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('table', { name: 'Point statistics' })).toBeInTheDocument();
+    await screen.findByText('Momentum');
+    const cells = screen.getAllByRole('link', { name: /won/ }).filter(l => l.getAttribute('href')?.startsWith('#meeting-'));
+    expect(cells.length).toBe(V.h2h.response.matches.length);
+    expect(document.getElementById('meeting-0')).not.toBeNull();
   });
 
-  it('says when they never met under the filters, shows what there is, and keeps the careers', async () => {
+  it('says when they never met under the filters and keeps the careers', async () => {
     mockApi();
     renderAt('/versus/jannik-sinner/rafael-nadal?surface=Grass');
-    expect(await screen.findByRole('heading', { name: 'Never met on grass' })).toBeInTheDocument();
-    expect(document.documentElement.dataset.field).toBe('grass');
-    expect(screen.getByRole('heading', { name: 'On grass, apart' })).toBeInTheDocument();
+    expect(await screen.findByText('Sinner and Nadal never met on grass under these filters.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'The two careers' })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'Clear filters, show all 18' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/versus\/jannik-sinner\/rafael-nadal$/));
-  });
-
-  it('compares careers when the two never met at all', async () => {
-    mockApi({ neverMet: true });
-    renderAt('/versus/jannik-sinner/rafael-nadal');
-    expect(await screen.findByRole('heading', { name: 'Never met' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Clear filters/ })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'The two careers' })).toBeInTheDocument();
   });
 
   it('swaps the pair', async () => {
     mockApi();
     renderAt('/versus/jannik-sinner/carlos-alcaraz');
-    fireEvent.click(await screen.findByRole('button', { name: 'Swap players' }));
+    const swap = await screen.findByRole('button', { name: 'Swap players' });
+    await waitFor(() => expect(swap).toBeEnabled());
+    fireEvent.click(swap);
     expect(screen.getByTestId('location')).toHaveTextContent('/versus/carlos-alcaraz/jannik-sinner');
-  });
-
-  it('turns a name into a search with Change', async () => {
-    mockApi();
-    renderAt('/versus/jannik-sinner/carlos-alcaraz');
-    fireEvent.click(await screen.findByRole('button', { name: 'Change Carlos Alcaraz' }));
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Replace Carlos Alcaraz' })).toHaveFocus());
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('button', { name: 'Change Carlos Alcaraz' })).toBeInTheDocument();
   });
 
   it('refuses players from different tours', async () => {
@@ -160,11 +114,9 @@ describe('VersusPage', () => {
     expect(await screen.findByText(/play on different tours/)).toBeInTheDocument();
   });
 
-  it('reports an unknown slug and keeps the player it knows', async () => {
+  it('reports an unknown slug', async () => {
     mockApi();
     renderAt('/versus/jannik-sinner/nobody-here');
-    expect(await screen.findByRole('heading', { name: 'No player called “nobody-here”' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Jannik Sinner' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Second player' })).toBeInTheDocument();
+    expect(await screen.findByText('No player called ‘nobody-here’.')).toBeInTheDocument();
   });
 });
