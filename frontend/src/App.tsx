@@ -1,4 +1,4 @@
-/** The shell and the routes. */
+/** courtvision v1 shell and routes (BUILD.md › Routes). */
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import SiteFooter from './components/SiteFooter';
@@ -16,7 +16,7 @@ const RecordsPage = lazy(() => import('./pages/records/RecordsPage'));
 const LabPage = lazy(() => import('./pages/lab/LabPage'));
 const TournamentLatestPage = lazy(() => import('./pages/TournamentLatestPage'));
 
-/** Old links (query-string entity pages, y0/y1) go to their current address. */
+/** Old links (query-string entity pages, y0/y1) go to their v1 address. */
 function LegacyRedirects() {
   const { pathname, search } = useLocation();
   const target = legacyRedirect(pathname, search);
@@ -39,9 +39,9 @@ export default function App() {
     <div className="cv-app">
       <LegacyRedirects />
       <ScrollToTop />
-      {/* Home’s hero is its search. */}
-      <SiteHeader pageOwnsSearch={pathname === '/'} />
-      <Suspense fallback={<main><div className="cv-court" style={{ height: 320 }} /><div className="cv-wrap" style={{ paddingTop: 40 }}><SkeletonRows /></div></main>}>
+      {/* Home's hero search owns `/` there. */}
+      <SiteHeader pageOwnsSlash={pathname === '/'} />
+      <Suspense fallback={<main className="cv-main" style={{ paddingTop: 40 }}><SkeletonRows /></main>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/player/:slug" element={<PlayerPage />} />

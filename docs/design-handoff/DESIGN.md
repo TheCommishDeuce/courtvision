@@ -1,7 +1,3 @@
-> **Superseded for looks.** Since December 2026 the site follows the visual refresh in
-> [`../design-brief/refresh/`](../design-brief/refresh/BUILD.md). This file and `prototype/`
-> stay as the record of v1.
-
 # Handoff: courtvision — v1 frontend (all six screens + shell)
 
 ## Overview

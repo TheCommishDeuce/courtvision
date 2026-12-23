@@ -25,17 +25,9 @@ describe('matches', () => {
     expect(lines.map(l => l.label)).toEqual([
       'Aces', 'Double faults', '1st serve in', '1st serve won', '2nd serve won', 'Break points saved',
     ]);
-    expect(lines[2].winner).toMatchObject({ text: '63.6%', note: '70/110' });
-    expect(lines[4].winner).toMatchObject({ text: '60.0%', note: '24/40' });
-    expect(lines[5].loser).toMatchObject({ text: '60.0%', note: '6/10' });
-    expect(lines.map(l => l.better)).toEqual(['winner', 'winner', 'winner', 'winner', 'winner', 'winner']);
-  });
-
-  it('marks nobody as better when a figure is level or missing', () => {
-    const lines = statLines(fromWinnerLoser({ ...wl, loser_aces: 8, loser_dfs: null, winner_chances: 0, winner_saved: 0 }));
-    expect(lines[0].better).toBeNull();
-    expect(lines[1]).toMatchObject({ better: null, loser: { text: '—' } });
-    expect(lines[5]).toMatchObject({ better: null, winner: { text: '—', note: '0/0' } });
+    expect(lines[2].winner).toBe('63.6% · 70/110');
+    expect(lines[4].winner).toBe('60.0%');
+    expect(lines[5].loser).toBe('6/10');
   });
 
   it('reports missing statistics instead of zeros', () => {
