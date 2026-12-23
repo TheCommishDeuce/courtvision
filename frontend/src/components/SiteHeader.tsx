@@ -102,7 +102,12 @@ export default function SiteHeader({ pageOwnsSlash = false }: SiteHeaderProps) {
         <div role="dialog" aria-modal="true" aria-label="Search" className="cv-sheet">
           <div className="cv-sheet-row">
             <div className="cv-sheet-search">
-              <SearchBox autoFocus initialQuery={sheet.q} onEscape={() => setSheet(null)} />
+              <SearchBox
+                autoFocus
+                initialQuery={sheet.q}
+                onEscape={() => setSheet(null)}
+                onNavigate={() => setSheet(null)}
+              />
             </div>
             <button type="button" className="cv-sheet-cancel" onClick={() => setSheet(null)}>Cancel</button>
           </div>

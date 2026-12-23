@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>courtvision</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic+Expanded+One&family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
+<style>
+/* courtvision, direction B "The court". One court, seen from above: every screen is a crop of it.
+   Units: a court is 78 x 36 ft. Across the page 78 units = the content width: backcourt 18 | service box 21 | service box 21 | backcourt 18. */
+:root{
+  color-scheme:light dark;
+  /* fields: court tone, surround tone, quiet text on both */
+  --house:#005f63;--house-s:#00444a;--house-q:#cfe6e7;
+  --hard:#1d5aa4;--hard-s:#0f3f7c;--hard-q:#d8e5f6;
+  --clay:#9d4014;--clay-s:#74290a;--clay-q:#f6e0d7;
+  --grass:#466c16;--grass-s:#304a0f;--grass-q:#e2ecd2;
+  --carpet:#7b345d;--carpet-s:#561f3f;--carpet-q:#f2dbe7;
+  --paint:#ffffff;
+  /* surface marks for charts and glyphs, on the ground */
+  --m-hard:#1f66bb;--m-clay:#8a3510;--m-grass:#6f962a;--m-carpet:#b56b8f;
+  /* ground */
+  --ground:#f4f6f5;--raise:#ffffff;--band:#dfe5e4;--rule:#cbd3d2;--edge:#6b7a7e;
+  --ink:#10191b;--ink-2:#48565a;--second:#74848a;
+  --act:#00646b;--on-act:#ffffff;--under:#93a5a7;--err:#b3202a;
+  /* type */
+  --fd:"Special Gothic Expanded One","Arial Black",sans-serif;
+  --ft:"Special Gothic","Helvetica Neue",Arial,sans-serif;
+  --t1:13px;--t2:15px;--t3:17px;--t4:22px;--t5:30px;--t6:42px;--t7:60px;
+  /* lines: 2 in and 4 in of paint at this scale */
+  --line:3px;--base:5px;
+  --gut:80px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --house:#00474b;--house-s:#002c30;--house-q:#bcd8d9;
+  --hard:#134780;--hard-s:#0a2a50;--hard-q:#c5d6ec;
+  --clay:#7c3210;--clay-s:#4d1c07;--clay-q:#ebcfc3;
+  --grass:#345011;--grass-s:#1e3107;--grass-q:#cfdcbc;
+  --carpet:#60274a;--carpet-s:#3d152e;--carpet-q:#e6cad9;
+  --paint:#f2f6f6;
+  --m-hard:#4b93dc;--m-clay:#b0561f;--m-grass:#86a846;--m-carpet:#d863a0;
+  --ground:#101617;--raise:#182021;--band:#273235;--rule:#2f3b3e;--edge:#7b8b90;
+  --ink:#eaf0f0;--ink-2:#a9b6b9;--second:#77878d;
+  --act:#68c5ca;--on-act:#062225;--under:#566669;--err:#ff8f8a;
+}}
+.c-house{--court:var(--house);--sur:var(--house-s);--quiet:var(--house-q);--subject:var(--act)}
+.c-hard{--court:var(--hard);--sur:var(--hard-s);--quiet:var(--hard-q)}
+.c-clay{--court:var(--clay);--sur:var(--clay-s);--quiet:var(--clay-q)}
+.c-grass{--court:var(--grass);--sur:var(--grass-s);--quiet:var(--grass-q)}
+.c-carpet{--court:var(--carpet);--sur:var(--carpet-s);--quiet:var(--carpet-q)}
+.hard{--m:var(--m-hard)}.clay{--m:var(--m-clay)}.grass{--m:var(--m-grass)}.carpet{--m:var(--m-carpet)}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:64px}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 var(--t2)/1.45 var(--ft);font-stretch:100%;overflow-wrap:break-word}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}
+h1,h2,h3{font-family:var(--fd);font-weight:400;text-wrap:balance}
+b,strong,th{font-weight:700}
+svg{display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.w{width:min(1248px,100% - 2*var(--gut));margin-inline:auto}
+.nw{white-space:nowrap}
+.q{color:var(--ink-2)}
+.t1{font-size:var(--t1)}
+.d{font-family:var(--fd);font-weight:400}
+.num{font-variant-numeric:tabular-nums}
+
+/* names are doors: ink, with a quiet painted underline */
+a{color:inherit}
+a.n{text-decoration:underline;text-decoration-color:var(--under);text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-skip-ink:none}
+a.n:hover{color:var(--act);text-decoration-color:currentColor}
+a.act{white-space:nowrap;color:var(--act);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;display:inline-flex;min-height:44px;align-items:center}
+.on a.n,.on a.act{color:var(--paint);text-decoration-color:color-mix(in srgb,var(--paint) 55%,transparent)}
+.on a.n:hover,.on a.act:hover{color:var(--paint);text-decoration-color:var(--paint)}
+:focus-visible{outline:3px solid var(--act);outline-offset:3px}
+.on :focus-visible{outline-color:var(--paint)}
+
+/* ground colours for anything painted */
+.on{background:var(--court);color:var(--paint)}
+.on.sur,.sur{background:var(--sur);color:var(--paint)}
+.on .q{color:var(--quiet)}
+
+/* header: the surround */
+.hd .w{display:flex;align-items:center;gap:28px;height:64px}
+.mark{font-family:var(--fd);font-size:var(--t4);text-decoration:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;letter-spacing:-.01em}
+.mark i{width:var(--line);height:30px;background:var(--paint)}
+.hs{flex:0 1 380px;min-width:0;overflow:hidden;display:flex;align-items:center;gap:10px;height:44px;border:2px solid var(--quiet);padding:0 12px;color:var(--quiet);font-size:var(--t2);background:none;font-family:inherit;text-align:left}
+.hd nav{margin-left:auto;flex:none;display:flex;gap:26px;align-items:center}
+.hd nav a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-weight:600;border-block:var(--line) solid transparent}
+.hd nav a:hover,.hd nav a[aria-current]{border-bottom-color:var(--paint)}
+.th{background:none;border:0;color:var(--quiet);font:inherit;min-height:44px;padding:0 0 0 4px;display:inline-flex;align-items:center;gap:8px}
+.hb{display:none}.mark,.th{flex:none}
+.ib{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;color:inherit;padding:0}
+
+/* buttons */
+.b{height:44px;padding:0 16px;font:600 var(--t2)/1 var(--ft);border:2px solid var(--act);background:none;color:var(--act);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.b.p{background:var(--act);color:var(--on-act)}
+.on .b{border-color:var(--quiet);color:var(--paint)}
+.on .b.p{background:var(--paint);border-color:var(--paint);color:var(--sur)}
+@media (prefers-color-scheme:dark){.on .b.p,.on .seg [aria-pressed=true]{color:var(--sur)}}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:inline-flex;border:2px solid var(--quiet)}
+.seg button{height:40px;border:0;background:none;color:inherit;font:600 var(--t2)/1 var(--ft);padding:0 14px;display:inline-flex;gap:7px;align-items:center}
+.seg button+button{border-left:2px solid var(--quiet)}
+.seg [aria-pressed=true]{background:var(--paint);color:var(--sur)}
+.sel{position:relative;display:inline-flex}
+.sel select{appearance:none;height:44px;border:2px solid var(--quiet);border-radius:0;background:var(--court);color:var(--paint);font:600 var(--t2)/1 var(--ft);padding:0 34px 0 12px}
+.sel svg{position:absolute;right:11px;top:17px;pointer-events:none}
+.flt{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.flt .end{margin-left:auto}
+
+/* paint: full-bleed sidelines, trams, cells */
+.court{position:relative;overflow:hidden;overflow:clip}
+.side{height:var(--line);background:var(--paint)}
+.tram{padding:12px 0}
+.tram .w{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
+.cells{display:grid;grid-template-columns:18fr 21fr 21fr 18fr}
+.cells>*{min-width:0;padding:20px 20px 32px;border-left:var(--line) solid var(--paint)}
+.cells>*:first-child{border-left:0;padding-left:0}
+.cells>*:last-child{padding-right:0}
+
+/* sticky section strip */
+.nav{position:sticky;top:0;z-index:5}
+.nav .w{display:flex;align-items:center;gap:26px;height:52px}
+.nav .who{font-family:var(--fd);font-size:var(--t3);margin-right:auto}
+.nav a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-weight:600;border-block:var(--line) solid transparent}
+.nav a:hover,.nav a[aria-current]{border-bottom-color:var(--paint)}
+.nav .pick{display:none}
+
+/* sections on the ground: a baseline with its centre mark at the service line */
+.s{padding-top:64px}
+.g{display:grid;grid-template-columns:minmax(0,18fr) minmax(0,60fr);border-top:var(--line) solid var(--ink)}
+.g.full{grid-template-columns:minmax(0,1fr)}
+.g>.b0{position:relative;padding-top:28px}
+.g>.b0::before{content:"";position:absolute;left:0;top:0;width:var(--line);height:14px;background:var(--ink)}
+.g.full{position:relative}.g.full>.b0::before{display:none}.g.full::before{content:"";position:absolute;left:calc(50% - 1px);top:0;width:var(--line);height:14px;background:var(--ink)}
+.h{padding:22px 28px 0 0}
+.h h2{font-size:var(--t4);line-height:1.15}
+.h p{margin-top:8px;color:var(--ink-2)}
+.g.full .h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px}
+.g.full .h p{margin:0}
+.note{color:var(--ink-2);font-size:var(--t1);margin-top:18px}
+
+/* surface glyphs */
+.gl{display:inline-block;width:11px;height:11px;fill:var(--m,currentColor);flex:none;vertical-align:-1px}
+.on .gl{fill:currentColor}
+.sf{white-space:nowrap}
+.cup{display:inline-block;width:14px;height:14px;fill:currentColor;vertical-align:-2px;flex:none}
+
+/* set block */
+.sb{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n,5),var(--sw,30px)) auto;align-items:baseline;font-size:var(--t3);line-height:1.5;row-gap:0}
+.sb .nm{padding-right:12px;color:var(--ink-2)}
+.sb .nm.win{color:var(--ink);font-weight:700}
+.sb .rk{font-size:var(--t1);color:var(--ink-2);font-weight:400;margin-left:5px;white-space:nowrap}
+.sb .g1{text-align:center;font-variant-numeric:tabular-nums;color:var(--ink-2);position:relative}
+.sb .g1.x{color:var(--ink);font-weight:700}
+.sb .g1 sup{position:absolute;left:calc(50% + .32em);top:-.02em;font-size:var(--t1);line-height:1.1;font-weight:400}
+.sb .rt{font-size:var(--t1);color:var(--ink-2)}
+.on .sb .nm,.on .sb .g1,.on .sb .rk,.on .sb .rt{color:var(--quiet)}
+.on .sb .nm.win,.on .sb .g1.x{color:var(--paint)}
+.sc{white-space:normal}.sc span{white-space:nowrap}
+
+/* result chip */
+.chip{width:28px;height:28px;display:grid;place-items:center;font-weight:700;font-size:var(--t2);background:var(--ink);color:var(--ground)}
+.chip.l{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+
+.ft{margin-top:80px}
+.ft .w{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;min-height:76px;padding:14px 0}
+.ft a{display:inline-flex;min-height:44px;align-items:center}
+
+@media (max-width:1100px){:root{--gut:32px;--t7:48px;--t6:36px}.hd nav{gap:18px}.th span{display:none}}
+@media (max-width:759px){
+  :root{--gut:16px;--t4:20px;--t5:26px;--t6:34px;--t7:42px;--line:3px;--base:4px}
+  .hd .w{gap:4px;height:60px}.hd nav,.hs,.th{display:none}.hb{display:flex;margin-left:auto;margin-right:-10px}
+  .s{padding-top:48px}
+  .g,.g.full{grid-template-columns:minmax(0,1fr)}
+  .g>.b0{padding-top:20px}
+  .g>.b0::before{display:none}
+  .g{position:relative}.g::before{content:"";position:absolute;left:calc(50% - 1px);top:0;width:var(--line);height:14px;background:var(--ink)}
+  .h{padding:20px 0 0}
+  .cells{grid-template-columns:1fr 1fr;margin-inline:calc(-1*var(--gut))}
+  .cells>*{padding:16px 12px 22px 16px!important;border-left:0}
+  .cells>*:nth-child(even){border-left:var(--line) solid var(--paint)}
+  .cells>*:nth-child(n+3){border-top:var(--base) solid var(--paint)}
+  .nav .w{gap:8px;height:60px}
+  .nav a,.nav .who{display:none}.nav .pick{display:inline-flex;flex:1;justify-content:space-between}
+  .flt .big{display:none}
+}
+@media (min-width:760px){.flt .small{display:none}}
+/* solid "subject" colour on the ground (champion's column of the draw map) */
+:root{--path:var(--ink);--on-path:var(--ground)}
+.c-hard{--path:var(--hard);--on-path:var(--paint)}.c-clay{--path:var(--clay);--on-path:var(--paint)}.c-grass{--path:var(--grass);--on-path:var(--paint)}.c-carpet{--path:var(--carpet);--on-path:var(--paint)}
+@media (prefers-color-scheme:dark){.c-hard{--path:#2c6fb8}.c-clay{--path:#a04c18}.c-grass{--path:#51791d}.c-carpet{--path:#a5477a}}
+.wn span{display:none}.ph{display:none}.ft .end{margin-left:auto}
+@media(max-width:759px){.dk{display:none}.ph{display:inline}.ft .end{margin-left:0}a.n{padding-block:6px}.sb{line-height:1.8}.sb:not(.hero) .g1 sup{top:.24em}}
+@media(max-width:350px){.sb:not(.hero){--sw:21px!important;font-size:var(--t2)!important}.sb .nm{padding-right:4px}}
+@media(max-width:900px) and (min-width:760px){.hs{width:44px;flex:none;padding:0 11px}.hs span{display:none}}
+
+/* home */
+.hero{padding:44px 0 26px}.hero h1{font-size:var(--t7);line-height:1.04;letter-spacing:-.012em}
+.find{margin-top:28px;display:flex;align-items:center;height:64px;border:3px solid var(--paint);background:var(--raise);color:var(--ink);padding-left:20px;gap:14px;max-width:861px}
+.find input{flex:1;min-width:0;height:100%;border:0;background:none;color:inherit;font:400 var(--t4)/1 var(--ft);padding:0;border-radius:0}
+.find input::placeholder{color:var(--ink-2);opacity:1}.find input:focus{outline:0}.find:focus-within{outline:3px solid var(--paint);outline-offset:3px}
+.find button{height:100%;border:0;padding:0 28px;background:var(--sur);color:var(--paint);font:600 var(--t3)/1 var(--ft)}.find button svg{display:none}
+.try{margin-top:10px;display:flex;flex-wrap:wrap;gap:0 22px;align-items:center;font-size:var(--t3)}.try a{min-height:44px;display:inline-flex;align-items:center}
+.lead{background:none}.lead h2{font-size:var(--t4)}.lead .act{margin-left:auto}
+.four article{padding-top:22px}.fig{white-space:nowrap;font-size:var(--t7);line-height:1;margin:10px 0 14px;letter-spacing:-.01em}.four h3{font:700 var(--t3)/1.3 var(--ft)}.four h3+p{margin-top:6px}
+.fresh .w{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;min-height:52px;padding:10px 0}.fresh .end{margin-left:auto}
+.asks{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;margin-top:-10px}.asks li{border-bottom:1px solid var(--rule)}.asks li:nth-last-child(-n+2){border:0}
+.asks a{display:block;padding:18px 0 20px;text-decoration:none}.asks b{display:block;font-size:var(--t4);line-height:1.25;font-weight:600;text-wrap:balance;text-decoration:underline;text-decoration-color:var(--under);text-decoration-thickness:2px;text-underline-offset:5px}.asks a:hover b{color:var(--act);text-decoration-color:currentColor}.asks .q{display:block;margin-top:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px}.tour{font-size:var(--t3)}
+.ups li{padding:18px 0;border-bottom:1px solid var(--rule)}.ups li:last-child{border:0}.rr{font-size:var(--t5);line-height:1.1;display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.rr i{font:400 var(--t2)/1 var(--ft);color:var(--ink-2)}.rr em{font:400 var(--t2)/1 var(--ft);color:var(--ink-2);margin-left:auto}
+.ups p+p{margin-top:2px}
+.tile{padding:18px 24px 22px;overflow:hidden}.tile h3{font-size:var(--t5);line-height:1.15;margin:4px 0 14px}.tile .side{margin:0 -24px 16px}
+.sb.card{font-size:var(--t4);--sw:40px}
+.chs li{padding:14px 0;border-bottom:1px solid var(--rule)}.chs li:last-child{border:0}.chs p+p{margin-top:3px}.chs b{font-weight:700}.chs p:first-child .q{margin-left:8px}
+@media(max-width:1000px){.fig{font-size:var(--t6)}}
+@media(max-width:350px){.fig{font-size:var(--t5)!important}.find input{font-size:var(--t2)!important}.lead .w{flex-wrap:nowrap}}
+@media(max-width:759px){.hero{padding:26px 0 12px}.hero h1{font-size:var(--t6);line-height:1.08}.find{margin-top:20px;height:56px;padding-left:12px;gap:0}.find>svg,.find button b{display:none}.find input{font-size:var(--t3)}.find button{padding:0 15px}.find button svg{display:block}
+.try{gap:0 18px;margin-top:4px;font-size:var(--t2)}.lead .q{display:none}.lead{padding:4px 0}
+.fig{font-size:var(--t6);margin:8px 0 8px}.four h3{font-size:var(--t2)}.four h3+p{font-size:var(--t1)}.four article>.q:first-child{font-size:var(--t1)}
+.fresh .end{margin-left:0;order:-1;width:100%}.asks{grid-template-columns:1fr;margin-top:-14px}.asks li:nth-last-child(2){border-bottom:1px solid var(--rule)}.asks b{font-size:var(--t3)}
+.two{grid-template-columns:1fr;gap:40px}.tile{margin-inline:calc(-1*var(--gut));padding-inline:var(--gut)}.sb.card{font-size:var(--t3);--sw:32px}}
+</style><style id="combined">
+/* lawn green: greener and brighter than the court study's olive */
+:root{--second:#677880;--under:#7d9092;--grass:#2f6f2a;--grass-s:#1f4d1c;--grass-q:#dcecd6;--m-grass:#5f9a35}
+@media (prefers-color-scheme:dark){:root{--second:#77878d;--under:#617377;--grass:#24531f;--grass-s:#15330f;--grass-q:#cadfc4;--m-grass:#7aac50}.c-grass{--path:#37782f}}
+/* set cells: solid = set won */
+.sb{--sw:32px;row-gap:3px;line-height:1.5}
+.sb .g1{margin-inline:1.5px;align-self:stretch;display:grid;place-items:center;min-height:26px}
+.sb .g1.x{background:var(--ink);color:var(--ground)}
+.sb .g1.x.pb{background:var(--second);color:#fff}
+@media (prefers-color-scheme:dark){.sb .g1.x.pb{color:#0b1213}}
+.on .sb .g1.x{background:var(--paint);color:var(--court)}
+.sb.hero{row-gap:0}
+.sb.hero .g1{margin:12px 4px;min-height:76px;line-height:1}
+.sb.hero .g1:not(.x):not(.rt):not(:empty){box-shadow:inset 0 0 0 2px var(--quiet)}
+@media(max-width:759px){.sb:not(.hero){--sw:27px!important}.sb.hero .g1{margin:10px 2px;min-height:44px}}
+@media(max-width:350px){.sb:not(.hero){--sw:21px!important}.sb .g1{margin-inline:1px}}
+/* raised tiebreak number stays inside its own cell */
+.sb{--sw:34px}.sb .g1 sup{position:static;display:inline;vertical-align:super;font-size:11px;line-height:0;margin-left:1px}
+.sb .g1:has(sup){display:block;text-align:center;line-height:26px}
+.sb.card .g1:has(sup){line-height:33px}
+/* every block names its subject, scope and source */
+.w.g{position:relative}.w.g[data-scope]::after{content:attr(data-scope);position:absolute;right:0;top:-26px;font-size:var(--t1);color:var(--ink-2);white-space:nowrap}
+/* home: the newest final opens the page */
+.split{display:grid;grid-template-columns:minmax(0,1fr) 448px;gap:0 56px;align-items:center}.split .tile{border:3px solid var(--paint);padding:18px 24px 20px}.split .tile .kick{font-weight:600}
+.split .tile h2{font-size:var(--t5);line-height:1.15;margin:6px 0 2px}.split .tile .sb{margin-top:16px}
+/* the draw hangs from the final above it */
+.dm .r0{display:none}
+@media(max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}.split .tile{margin:18px 0 14px}}
+@media(max-width:759px){.sb:not(.hero){--sw:28px!important}.sb .g1:has(sup){line-height:30px}.split .tile{padding:12px 14px 14px}.split .tile .sb{margin-top:8px}.sb.hero .g1{font-size:21px}}
+@media(max-width:350px){.sb:not(.hero){--sw:22px!important}.sb .g1 sup{font-size:10px;margin-left:0}}
+</style></head>
+<body class="c-house">
+<header class="hd on sur"><div class="w"><a class="mark" href="home.html" aria-label="courtvision, home">court<i></i>vision</a><nav aria-label="Main"><a href="#matchup">Matchup</a><a href="#tournaments">Tournaments</a><a href="#records">Records</a><a href="#lab">Lab</a></nav>
+<button class="th" type="button" aria-label="Theme: auto. Change theme"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1.200" y="1.200" width="15.600" height="15.600" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M9 1h8v16H9z" fill="currentColor"/></svg><span>Auto</span></button>
+<div class="hb"><button class="ib" type="button" aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.400" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5.800"/><path d="M12 12l5 5"/></svg></button><button class="ib" type="button" aria-label="Menu"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 0h22v3H0zM0 11h22v3H0z" fill="currentColor"/></svg></button></div></div></header><main><section class="court on"><div class="w hero split"><div><h1>Find the story in a century of tennis results</h1>
+<form role="search" onsubmit="return false"><label class="sr" for="q">Search</label><div class="find"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.400" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5.800"/><path d="M12 12l5 5"/></svg><input id="q" type="search" placeholder="A player, a tournament, or two names"><button type="submit" aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.400" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5.800"/><path d="M12 12l5 5"/></svg><b>Search</b></button></div></form>
+<p class="try"><span class="q">Try</span> <a class="n" href="matchup.html">Sinner vs Alcaraz</a> <a class="n" href="#iga">Iga Swiatek</a> <a class="n" href="tournament.html">Wimbledon 2025</a> <a class="n" href="#rg">Roland Garros</a></p></div><div class="tile on c-hard"><p class="q"><span class="kick">Newest final</span> · ATP · <span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · began 9 Dec 2026</p><h2><a class="n" href="#next-gen-finals">Next Gen Finals</a></h2><div class="sb card" style="--n:4"><span class="sr">Martin Landaluce d. Darwin Blanch 4-0 4-2 3-4(4) 4-2</span><div class="nm win"><a class="n" href="#martin-landaluce">Martin Landaluce</a> <span class="wn"><svg class="cup" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 0h8v1.5h3V4c0 2-1.4 3.2-3.2 3.4C10.200 8.600 9.200 9.400 8 9.600V12h2.500v2h-7v-2H6V9.600C4.800 9.400 3.800 8.600 3.200 7.400 1.400 7.200 0 6 0 4V1.500h3zM3 3H1.400v1c0 .9.6 1.600 1.600 1.800zm8 0v2.800c1-.2 1.600-.9 1.600-1.800V3z"/></svg><span>Champion</span></span></div><div class="g1 x" aria-hidden="true">4</div><div class="g1 x" aria-hidden="true">4</div><div class="g1" aria-hidden="true">3<sup>4</sup></div><div class="g1 x" aria-hidden="true">4</div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#darwin-blanch">Darwin Blanch</a></div><div class="g1" aria-hidden="true">0</div><div class="g1" aria-hidden="true">2</div><div class="g1 x" aria-hidden="true">4</div><div class="g1" aria-hidden="true">2</div><div class="rt" aria-hidden="true"></div></div></div></div>
+<div class="side"></div><div class="tram lead"><div class="w"><h2>Leading this season</h2><span class="q">Tour level · 2026 · today’s four</span><a class="act" href="#records">All records</a></div></div><div class="side"></div>
+<div class="w"><div class="cells four"><article><p class="q">ATP · Break points converted</p><p class="fig d">45.8%</p><h3><a class="n" href="#ignacio-buse">Ignacio Buse</a> pounces on break points</h3><p class="q">Best break-point conversion this season.</p></article><article><p class="q">ATP · Win rate</p><p class="fig d">93.6%</p><h3><a class="n" href="#jannik-sinner">Jannik Sinner</a> has the best ATP win rate</h3><p class="q">Highest tour-level win rate this season.</p></article><article><p class="q">WTA · Comebacks</p><p class="fig d">12</p><h3><a class="n" href="#jessica-pegula">Jessica Pegula</a> never folds</h3><p class="q">Most wins after dropping the first set this season.</p></article><article><p class="q">ATP · Aces</p><p class="fig d">950</p><h3><a class="n" href="#taylor-fritz">Taylor Fritz</a> is the ATP ace machine</h3><p class="q">Most aces struck this season at tour level.</p></article></div></div></section>
+<div class="on sur fresh"><div class="w"><span>1,117,966 matches</span><span class="q">1910–2026</span><span class="q">ATP 627,041 · WTA 490,925</span><span class="q">39,487 players</span><span class="end">Data through 14 Dec 2026</span></div></div>
+<section class="s" id="ask"><div class="w g "><div class="h"><h2>Try asking</h2><p>Six questions the database can answer. Each opens in the Lab with its SQL.</p><a class="act" href="#lab">Open the Lab</a></div><div class="b0"><ul class="asks"><li><a href="#lab"><b>Who came back from two sets down to win a Grand Slam final?</b><span class="q">e.g. Alcaraz d. Sinner, Roland Garros 2025</span></a></li><li><a href="#lab"><b>Which matches had the most tiebreaks?</b><span class="q">e.g. Cerundolo d. Landaluce, four tiebreaks, Roland Garros 2026</span></a></li><li><a href="#lab"><b>Which teenagers have beaten a world No. 1?</b><span class="q">e.g. Andreeva, 17, d. Sabalenka, Indian Wells 2025</span></a></li><li><a href="#lab"><b>Who were the lowest-ranked players to beat a top-10 player at a Grand Slam?</b><span class="q">e.g. Serena Williams (605) d. Kontaveit (2), US Open 2022</span></a></li><li><a href="#lab"><b>Who hit the most aces in a single ATP tour-level match?</b><span class="q">e.g. Isner, 113 aces against Mahut, Wimbledon 2010</span></a></li><li><a href="#lab"><b>Which Grand Slam finals were won with a 6-0 set?</b><span class="q">e.g. Swiatek d. Anisimova 6-0 6-0, Wimbledon 2025</span></a></li></ul></div></div></section>
+<section class="s" id="upsets"><div class="w g full mid"><div class="h"><h2>Recent upsets</h2><p>Which low-ranked players have just beaten someone far above them? Ranks first.</p></div><div class="b0"><div class="two"><div><h3 class="tour">ATP</h3><ol class="ups"><li><p class="rr d"><span>1065</span><i>beat</i><span>199</span><em>upset +866</em></p><p><a class="n" href="#sergio-luis-hernandez-ramirez">Sergio Luis Hernandez Ramirez</a> d. <a class="n" href="#valerio-aboian">Valerio Aboian</a></p><p class="q"><span class="sc num"><span>1-6</span> <span>7-6(7)</span> <span>6-2</span></span> · <a class="n" href="#la-paz-2-ch">La Paz 2 CH</a> · R16 · began 14 Dec 2026</p></li><li><p class="rr d"><span>805</span><i>beat</i><span>303</span><em>upset +502</em></p><p><a class="n" href="#loann-massard">Loann Massard</a> d. <a class="n" href="#georgii-kravchenko">Georgii Kravchenko</a></p><p class="q"><span class="sc num"><span>7-6(4)</span> <span>7-5</span></span> · <a class="n" href="#guanzate-ch">Guanzate CH</a> · R32 · began 14 Dec 2026</p></li><li><p class="rr d"><span>877</span><i>beat</i><span>403</span><em>upset +474</em></p><p><a class="n" href="#federico-aguilar-cardozo">Federico Aguilar Cardozo</a> d. <a class="n" href="#juan-estevez">Juan Estevez</a></p><p class="q"><span class="sc num"><span>6-3</span> <span>6-4</span></span> · <a class="n" href="#blumenau-ch">Blumenau CH</a> · R32 · began 14 Dec 2026</p></li><li><p class="rr d"><span>672</span><i>beat</i><span>287</span><em>upset +385</em></p><p><a class="n" href="#santiago-de-la-fuente">Santiago De La Fuente</a> d. <a class="n" href="#gonzalo-villanueva">Gonzalo Villanueva</a></p><p class="q"><span class="sc num"><span>6-4</span> <span>4-6</span> <span>7-5</span></span> · <a class="n" href="#blumenau-ch">Blumenau CH</a> · R16 · began 14 Dec 2026</p></li></ol></div><div><h3 class="tour">WTA</h3><ol class="ups"><li><p class="rr d"><span>1002</span><i>beat</i><span>233</span><em>upset +769</em></p><p><a class="n" href="#abigail-rencheli">Abigail Rencheli</a> d. <a class="n" href="#varvara-lepchenko">Varvara Lepchenko</a></p><p class="q"><span class="sc num"><span>6-2</span> <span>6-2</span></span> · <a class="n" href="#quito-125">Quito 125</a> · R32 · began 30 Nov 2026</p></li><li><p class="rr d"><span>722</span><i>beat</i><span>281</span><em>upset +441</em></p><p><a class="n" href="#liv-boulard">Liv Boulard</a> d. <a class="n" href="#mina-hodzic">Mina Hodzic</a></p><p class="q"><span class="sc num"><span>7-5</span> <span>6-3</span></span> · <a class="n" href="#limoges-125">Limoges 125</a> · Q1 · began 14 Dec 2026</p></li><li><p class="rr d"><span>722</span><i>beat</i><span>293</span><em>upset +429</em></p><p><a class="n" href="#liv-boulard">Liv Boulard</a> d. <a class="n" href="#mariam-bolkvadze">Mariam Bolkvadze</a></p><p class="q"><span class="sc num"><span>6-1</span> <span>0-0</span> <span>RET</span></span> · <a class="n" href="#limoges-125">Limoges 125</a> · R32 · began 14 Dec 2026</p></li><li><p class="rr d"><span>766</span><i>beat</i><span>398</span><em>upset +368</em></p><p><a class="n" href="#tina-nadine-smith">Tina Nadine Smith</a> d. <a class="n" href="#diana-martynov">Diana Martynov</a></p><p class="q"><span class="sc num"><span>6-4</span> <span>6-3</span></span> · <a class="n" href="#limoges-125">Limoges 125</a> · Q1 · began 14 Dec 2026</p></li></ol></div></div></div></div></section>
+<section class="s" id="champions"><div class="w g full mid"><div class="h"><h2>Latest champions</h2><p>Who won the most recent tour-level events?</p></div><div class="b0"><div class="two"><div><div class="tile on c-hard"><p class="q">ATP · Tour Finals · <span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · began 9 Dec 2026</p><h3><a class="n" href="#next-gen-finals">Next Gen Finals</a></h3><div class="side"></div><div class="sb card" style="--n:4"><span class="sr">Martin Landaluce d. Darwin Blanch 4-0 4-2 3-4(4) 4-2</span><div class="nm win"><a class="n" href="#martin-landaluce">Martin Landaluce</a> <span class="wn"><svg class="cup" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 0h8v1.5h3V4c0 2-1.4 3.2-3.2 3.4C10.200 8.600 9.200 9.400 8 9.600V12h2.500v2h-7v-2H6V9.600C4.800 9.400 3.800 8.600 3.200 7.400 1.400 7.200 0 6 0 4V1.500h3zM3 3H1.400v1c0 .9.6 1.600 1.600 1.800zm8 0v2.800c1-.2 1.600-.9 1.600-1.800V3z"/></svg><span>Champion</span></span></div><div class="g1 x" aria-hidden="true">4</div><div class="g1 x" aria-hidden="true">4</div><div class="g1" aria-hidden="true">3<sup>4</sup></div><div class="g1 x" aria-hidden="true">4</div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#darwin-blanch">Darwin Blanch</a></div><div class="g1" aria-hidden="true">0</div><div class="g1" aria-hidden="true">2</div><div class="g1 x" aria-hidden="true">4</div><div class="g1" aria-hidden="true">2</div><div class="rt" aria-hidden="true"></div></div></div>
+<ol class="chs"><li><p><a class="n" href="#tour-finals">Tour Finals</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · Tour Finals · began 15 Nov 2026</span></p><p><b><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a></b> d. <a class="n" href="#alexander-zverev">Alexander Zverev</a> <span class="q"><span class="sc num"><span>6-2</span> <span>7-6(7)</span></span></span></p></li><li><p><a class="n" href="#stockholm">Stockholm</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · ATP 250/500 · began 8 Nov 2026</span></p><p><b><a class="n" href="#taylor-fritz">Taylor Fritz</a></b> d. <a class="n" href="#thiago-agustin-tirante">Thiago Agustin Tirante</a> <span class="q"><span class="sc num"><span>6-2</span> <span>4-6</span> <span>7-6(3)</span></span></span></p></li><li><p><a class="n" href="#paris-masters">Paris Masters</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · Masters 1000 · began 2 Nov 2026</span></p><p><b><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a></b> d. <a class="n" href="#ben-shelton">Ben Shelton</a> <span class="q"><span class="sc num"><span>7-6(5)</span> <span>7-5</span></span></span></p></li><li><p><a class="n" href="#basel">Basel</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · ATP 250/500 · began 26 Oct 2026</span></p><p><b><a class="n" href="#valentin-vacherot">Valentin Vacherot</a></b> d. <a class="n" href="#jiri-lehecka">Jiri Lehecka</a> <span class="q"><span class="sc num"><span>2-6</span> <span>6-3</span> <span>6-3</span></span></span></p></li><li><p><a class="n" href="#vienna">Vienna</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · ATP 250/500 · began 26 Oct 2026</span></p><p><b><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a></b> d. <a class="n" href="#alex-de-minaur">Alex De Minaur</a> <span class="q"><span class="sc num"><span>6-1</span> <span>6-4</span></span></span></p></li></ol></div><div><div class="tile on c-hard"><p class="q">WTA · Tour Finals · <span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · began 8 Nov 2026</p><h3><a class="n" href="#indian-wells-finals">Indian Wells Finals</a></h3><div class="side"></div><div class="sb card" style="--n:2"><span class="sr">Mirra Andreeva d. Elina Svitolina 7-5 6-3</span><div class="nm win"><a class="n" href="#mirra-andreeva">Mirra Andreeva</a> <span class="wn"><svg class="cup" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 0h8v1.5h3V4c0 2-1.4 3.2-3.2 3.4C10.200 8.600 9.200 9.400 8 9.600V12h2.500v2h-7v-2H6V9.600C4.800 9.400 3.800 8.600 3.200 7.400 1.400 7.200 0 6 0 4V1.500h3zM3 3H1.400v1c0 .9.6 1.600 1.600 1.800zm8 0v2.800c1-.2 1.600-.9 1.600-1.800V3z"/></svg><span>Champion</span></span></div><div class="g1 x" aria-hidden="true">7</div><div class="g1 x" aria-hidden="true">6</div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#elina-svitolina">Elina Svitolina</a></div><div class="g1" aria-hidden="true">5</div><div class="g1" aria-hidden="true">3</div><div class="rt" aria-hidden="true"></div></div></div>
+<ol class="chs"><li><p><a class="n" href="#chennai">Chennai</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · WTA 250 · began 2 Nov 2026</span></p><p><b><a class="n" href="#magda-linette">Magda Linette</a></b> d. <a class="n" href="#janice-tjen">Janice Tjen</a> <span class="q"><span class="sc num"><span>5-7</span> <span>6-1</span> <span>6-4</span></span></span></p></li><li><p><a class="n" href="#hong-kong">Hong Kong</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · WTA 250 · began 2 Nov 2026</span></p><p><b><a class="n" href="#alexandra-eala">Alexandra Eala</a></b> d. <a class="n" href="#claire-liu">Claire Liu</a> <span class="q"><span class="sc num"><span>6-3</span> <span>6-0</span></span></span></p></li><li><p><a class="n" href="#guangzhou">Guangzhou</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · WTA 250 · began 26 Oct 2026</span></p><p><b><a class="n" href="#harriet-dart">Harriet Dart</a></b> d. <a class="n" href="#lilli-tagger">Lilli Tagger</a> <span class="q"><span class="sc num"><span>4-6</span> <span>6-3</span> <span>6-4</span></span></span></p></li><li><p><a class="n" href="#tokyo">Tokyo</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · WTA 500 · began 26 Oct 2026</span></p><p><b><a class="n" href="#diana-shnaider">Diana Shnaider</a></b> d. <a class="n" href="#leylah-fernandez">Leylah Fernandez</a> <span class="q"><span class="sc num"><span>6-4</span> <span>5-7</span> <span>6-2</span></span></span></p></li><li><p><a class="n" href="#ningbo">Ningbo</a> <span class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · WTA 500 · began 19 Oct 2026</span></p><p><b><a class="n" href="#elena-rybakina">Elena Rybakina</a></b> d. <a class="n" href="#leylah-fernandez">Leylah Fernandez</a> <span class="q"><span class="sc num"><span>6-2</span> <span>6-2</span></span></span></p></li></ol></div></div></div></div></section>
+</main><footer class="ft on sur"><div class="w"><span>Match data from Tennis Abstract / Jeff Sackmann</span><a class="n" href="#about">About the data</a><span class="q end"><span class="nw">Data through 14 Dec 2026</span> · <span class="nw">1,117,966 matches</span> · <span class="nw">1910–2026</span></span></div></footer>
+</body></html>

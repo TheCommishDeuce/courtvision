@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sinner v Alcaraz · courtvision</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic+Expanded+One&family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
+<style>
+/* courtvision, direction B "The court". One court, seen from above: every screen is a crop of it.
+   Units: a court is 78 x 36 ft. Across the page 78 units = the content width: backcourt 18 | service box 21 | service box 21 | backcourt 18. */
+:root{
+  color-scheme:light dark;
+  /* fields: court tone, surround tone, quiet text on both */
+  --house:#005f63;--house-s:#00444a;--house-q:#cfe6e7;
+  --hard:#1d5aa4;--hard-s:#0f3f7c;--hard-q:#d8e5f6;
+  --clay:#9d4014;--clay-s:#74290a;--clay-q:#f6e0d7;
+  --grass:#466c16;--grass-s:#304a0f;--grass-q:#e2ecd2;
+  --carpet:#7b345d;--carpet-s:#561f3f;--carpet-q:#f2dbe7;
+  --paint:#ffffff;
+  /* surface marks for charts and glyphs, on the ground */
+  --m-hard:#1f66bb;--m-clay:#8a3510;--m-grass:#6f962a;--m-carpet:#b56b8f;
+  /* ground */
+  --ground:#f4f6f5;--raise:#ffffff;--band:#dfe5e4;--rule:#cbd3d2;--edge:#6b7a7e;
+  --ink:#10191b;--ink-2:#48565a;--second:#74848a;
+  --act:#00646b;--on-act:#ffffff;--under:#93a5a7;--err:#b3202a;
+  /* type */
+  --fd:"Special Gothic Expanded One","Arial Black",sans-serif;
+  --ft:"Special Gothic","Helvetica Neue",Arial,sans-serif;
+  --t1:13px;--t2:15px;--t3:17px;--t4:22px;--t5:30px;--t6:42px;--t7:60px;
+  /* lines: 2 in and 4 in of paint at this scale */
+  --line:3px;--base:5px;
+  --gut:80px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --house:#00474b;--house-s:#002c30;--house-q:#bcd8d9;
+  --hard:#134780;--hard-s:#0a2a50;--hard-q:#c5d6ec;
+  --clay:#7c3210;--clay-s:#4d1c07;--clay-q:#ebcfc3;
+  --grass:#345011;--grass-s:#1e3107;--grass-q:#cfdcbc;
+  --carpet:#60274a;--carpet-s:#3d152e;--carpet-q:#e6cad9;
+  --paint:#f2f6f6;
+  --m-hard:#4b93dc;--m-clay:#b0561f;--m-grass:#86a846;--m-carpet:#d863a0;
+  --ground:#101617;--raise:#182021;--band:#273235;--rule:#2f3b3e;--edge:#7b8b90;
+  --ink:#eaf0f0;--ink-2:#a9b6b9;--second:#77878d;
+  --act:#68c5ca;--on-act:#062225;--under:#566669;--err:#ff8f8a;
+}}
+.c-house{--court:var(--house);--sur:var(--house-s);--quiet:var(--house-q);--subject:var(--act)}
+.c-hard{--court:var(--hard);--sur:var(--hard-s);--quiet:var(--hard-q)}
+.c-clay{--court:var(--clay);--sur:var(--clay-s);--quiet:var(--clay-q)}
+.c-grass{--court:var(--grass);--sur:var(--grass-s);--quiet:var(--grass-q)}
+.c-carpet{--court:var(--carpet);--sur:var(--carpet-s);--quiet:var(--carpet-q)}
+.hard{--m:var(--m-hard)}.clay{--m:var(--m-clay)}.grass{--m:var(--m-grass)}.carpet{--m:var(--m-carpet)}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:64px}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 var(--t2)/1.45 var(--ft);font-stretch:100%;overflow-wrap:break-word}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}
+h1,h2,h3{font-family:var(--fd);font-weight:400;text-wrap:balance}
+b,strong,th{font-weight:700}
+svg{display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.w{width:min(1248px,100% - 2*var(--gut));margin-inline:auto}
+.nw{white-space:nowrap}
+.q{color:var(--ink-2)}
+.t1{font-size:var(--t1)}
+.d{font-family:var(--fd);font-weight:400}
+.num{font-variant-numeric:tabular-nums}
+
+/* names are doors: ink, with a quiet painted underline */
+a{color:inherit}
+a.n{text-decoration:underline;text-decoration-color:var(--under);text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-skip-ink:none}
+a.n:hover{color:var(--act);text-decoration-color:currentColor}
+a.act{white-space:nowrap;color:var(--act);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;display:inline-flex;min-height:44px;align-items:center}
+.on a.n,.on a.act{color:var(--paint);text-decoration-color:color-mix(in srgb,var(--paint) 55%,transparent)}
+.on a.n:hover,.on a.act:hover{color:var(--paint);text-decoration-color:var(--paint)}
+:focus-visible{outline:3px solid var(--act);outline-offset:3px}
+.on :focus-visible{outline-color:var(--paint)}
+
+/* ground colours for anything painted */
+.on{background:var(--court);color:var(--paint)}
+.on.sur,.sur{background:var(--sur);color:var(--paint)}
+.on .q{color:var(--quiet)}
+
+/* header: the surround */
+.hd .w{display:flex;align-items:center;gap:28px;height:64px}
+.mark{font-family:var(--fd);font-size:var(--t4);text-decoration:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;letter-spacing:-.01em}
+.mark i{width:var(--line);height:30px;background:var(--paint)}
+.hs{flex:0 1 380px;min-width:0;overflow:hidden;display:flex;align-items:center;gap:10px;height:44px;border:2px solid var(--quiet);padding:0 12px;color:var(--quiet);font-size:var(--t2);background:none;font-family:inherit;text-align:left}
+.hd nav{margin-left:auto;flex:none;display:flex;gap:26px;align-items:center}
+.hd nav a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-weight:600;border-block:var(--line) solid transparent}
+.hd nav a:hover,.hd nav a[aria-current]{border-bottom-color:var(--paint)}
+.th{background:none;border:0;color:var(--quiet);font:inherit;min-height:44px;padding:0 0 0 4px;display:inline-flex;align-items:center;gap:8px}
+.hb{display:none}.mark,.th{flex:none}
+.ib{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;color:inherit;padding:0}
+
+/* buttons */
+.b{height:44px;padding:0 16px;font:600 var(--t2)/1 var(--ft);border:2px solid var(--act);background:none;color:var(--act);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.b.p{background:var(--act);color:var(--on-act)}
+.on .b{border-color:var(--quiet);color:var(--paint)}
+.on .b.p{background:var(--paint);border-color:var(--paint);color:var(--sur)}
+@media (prefers-color-scheme:dark){.on .b.p,.on .seg [aria-pressed=true]{color:var(--sur)}}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:inline-flex;border:2px solid var(--quiet)}
+.seg button{height:40px;border:0;background:none;color:inherit;font:600 var(--t2)/1 var(--ft);padding:0 14px;display:inline-flex;gap:7px;align-items:center}
+.seg button+button{border-left:2px solid var(--quiet)}
+.seg [aria-pressed=true]{background:var(--paint);color:var(--sur)}
+.sel{position:relative;display:inline-flex}
+.sel select{appearance:none;height:44px;border:2px solid var(--quiet);border-radius:0;background:var(--court);color:var(--paint);font:600 var(--t2)/1 var(--ft);padding:0 34px 0 12px}
+.sel svg{position:absolute;right:11px;top:17px;pointer-events:none}
+.flt{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.flt .end{margin-left:auto}
+
+/* paint: full-bleed sidelines, trams, cells */
+.court{position:relative;overflow:hidden;overflow:clip}
+.side{height:var(--line);background:var(--paint)}
+.tram{padding:12px 0}
+.tram .w{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
+.cells{display:grid;grid-template-columns:18fr 21fr 21fr 18fr}
+.cells>*{min-width:0;padding:20px 20px 32px;border-left:var(--line) solid var(--paint)}
+.cells>*:first-child{border-left:0;padding-left:0}
+.cells>*:last-child{padding-right:0}
+
+/* sticky section strip */
+.nav{position:sticky;top:0;z-index:5}
+.nav .w{display:flex;align-items:center;gap:26px;height:52px}
+.nav .who{font-family:var(--fd);font-size:var(--t3);margin-right:auto}
+.nav a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-weight:600;border-block:var(--line) solid transparent}
+.nav a:hover,.nav a[aria-current]{border-bottom-color:var(--paint)}
+.nav .pick{display:none}
+
+/* sections on the ground: a baseline with its centre mark at the service line */
+.s{padding-top:64px}
+.g{display:grid;grid-template-columns:minmax(0,18fr) minmax(0,60fr);border-top:var(--line) solid var(--ink)}
+.g.full{grid-template-columns:minmax(0,1fr)}
+.g>.b0{position:relative;padding-top:28px}
+.g>.b0::before{content:"";position:absolute;left:0;top:0;width:var(--line);height:14px;background:var(--ink)}
+.g.full{position:relative}.g.full>.b0::before{display:none}.g.full::before{content:"";position:absolute;left:calc(50% - 1px);top:0;width:var(--line);height:14px;background:var(--ink)}
+.h{padding:22px 28px 0 0}
+.h h2{font-size:var(--t4);line-height:1.15}
+.h p{margin-top:8px;color:var(--ink-2)}
+.g.full .h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px}
+.g.full .h p{margin:0}
+.note{color:var(--ink-2);font-size:var(--t1);margin-top:18px}
+
+/* surface glyphs */
+.gl{display:inline-block;width:11px;height:11px;fill:var(--m,currentColor);flex:none;vertical-align:-1px}
+.on .gl{fill:currentColor}
+.sf{white-space:nowrap}
+.cup{display:inline-block;width:14px;height:14px;fill:currentColor;vertical-align:-2px;flex:none}
+
+/* set block */
+.sb{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n,5),var(--sw,30px)) auto;align-items:baseline;font-size:var(--t3);line-height:1.5;row-gap:0}
+.sb .nm{padding-right:12px;color:var(--ink-2)}
+.sb .nm.win{color:var(--ink);font-weight:700}
+.sb .rk{font-size:var(--t1);color:var(--ink-2);font-weight:400;margin-left:5px;white-space:nowrap}
+.sb .g1{text-align:center;font-variant-numeric:tabular-nums;color:var(--ink-2);position:relative}
+.sb .g1.x{color:var(--ink);font-weight:700}
+.sb .g1 sup{position:absolute;left:calc(50% + .32em);top:-.02em;font-size:var(--t1);line-height:1.1;font-weight:400}
+.sb .rt{font-size:var(--t1);color:var(--ink-2)}
+.on .sb .nm,.on .sb .g1,.on .sb .rk,.on .sb .rt{color:var(--quiet)}
+.on .sb .nm.win,.on .sb .g1.x{color:var(--paint)}
+.sc{white-space:normal}.sc span{white-space:nowrap}
+
+/* result chip */
+.chip{width:28px;height:28px;display:grid;place-items:center;font-weight:700;font-size:var(--t2);background:var(--ink);color:var(--ground)}
+.chip.l{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+
+.ft{margin-top:80px}
+.ft .w{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;min-height:76px;padding:14px 0}
+.ft a{display:inline-flex;min-height:44px;align-items:center}
+
+@media (max-width:1100px){:root{--gut:32px;--t7:48px;--t6:36px}.hd nav{gap:18px}.th span{display:none}}
+@media (max-width:759px){
+  :root{--gut:16px;--t4:20px;--t5:26px;--t6:34px;--t7:42px;--line:3px;--base:4px}
+  .hd .w{gap:4px;height:60px}.hd nav,.hs,.th{display:none}.hb{display:flex;margin-left:auto;margin-right:-10px}
+  .s{padding-top:48px}
+  .g,.g.full{grid-template-columns:minmax(0,1fr)}
+  .g>.b0{padding-top:20px}
+  .g>.b0::before{display:none}
+  .g{position:relative}.g::before{content:"";position:absolute;left:calc(50% - 1px);top:0;width:var(--line);height:14px;background:var(--ink)}
+  .h{padding:20px 0 0}
+  .cells{grid-template-columns:1fr 1fr;margin-inline:calc(-1*var(--gut))}
+  .cells>*{padding:16px 12px 22px 16px!important;border-left:0}
+  .cells>*:nth-child(even){border-left:var(--line) solid var(--paint)}
+  .cells>*:nth-child(n+3){border-top:var(--base) solid var(--paint)}
+  .nav .w{gap:8px;height:60px}
+  .nav a,.nav .who{display:none}.nav .pick{display:inline-flex;flex:1;justify-content:space-between}
+  .flt .big{display:none}
+}
+@media (min-width:760px){.flt .small{display:none}}
+/* solid "subject" colour on the ground (champion's column of the draw map) */
+:root{--path:var(--ink);--on-path:var(--ground)}
+.c-hard{--path:var(--hard);--on-path:var(--paint)}.c-clay{--path:var(--clay);--on-path:var(--paint)}.c-grass{--path:var(--grass);--on-path:var(--paint)}.c-carpet{--path:var(--carpet);--on-path:var(--paint)}
+@media (prefers-color-scheme:dark){.c-hard{--path:#2c6fb8}.c-clay{--path:#a04c18}.c-grass{--path:#51791d}.c-carpet{--path:#a5477a}}
+.wn span{display:none}.ph{display:none}.ft .end{margin-left:auto}
+@media(max-width:759px){.dk{display:none}.ph{display:inline}.ft .end{margin-left:0}a.n{padding-block:6px}.sb{line-height:1.8}.sb:not(.hero) .g1 sup{top:.24em}}
+@media(max-width:350px){.sb:not(.hero){--sw:21px!important;font-size:var(--t2)!important}.sb .nm{padding-right:4px}}
+@media(max-width:900px) and (min-width:760px){.hs{width:44px;flex:none;padding:0 11px}.hs span{display:none}}
+
+/* versus */
+.vs{position:relative;display:grid;grid-template-columns:1fr 1fr}.hf{display:grid;padding-bottom:0}.hf.pa{background:var(--sur);padding-left:max(var(--gut),50vw - 624px)}.hf.pb{padding-right:max(var(--gut),50vw - 624px)}
+.net{position:absolute;left:calc(50% - 3px);width:6px;top:0;bottom:0;background:var(--paint)}
+.swap{position:absolute;left:calc(50% - 22px);top:20px;width:44px;height:44px;border:0;background:var(--paint);color:var(--sur);display:grid;place-items:center;z-index:1}
+.hf{grid-template-columns:18fr 21fr;grid-template-rows:84px auto}.hf.pb{grid-template-columns:21fr 18fr}
+.nmr{grid-column:1/3;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:var(--line) solid var(--paint)}.pa .nmr{flex-direction:row-reverse;padding-right:44px;margin-left:-50vw;padding-left:50vw}.pb .nmr{padding-left:44px;margin-right:-50vw;padding-right:50vw}
+.pn{font-size:var(--t5);line-height:1.1;letter-spacing:-.01em}.pa .pn{text-align:right}.pn a.n{text-decoration-thickness:3px;text-underline-offset:6px}
+.dg{font-size:236px;line-height:.86;letter-spacing:-.045em;padding:26px 22px 40px;grid-row:2}.pa .dg{grid-column:2;text-align:right;border-left:var(--line) solid var(--paint)}.pb .dg{grid-column:1;border-right:var(--line) solid var(--paint)}
+.fx{grid-row:2;align-self:end;padding:0 20px 40px 0}.pa .fx{grid-column:1}.pb .fx{grid-column:2;padding:0 0 40px 20px;text-align:left}.fx .d{font-size:var(--t4);line-height:1.2;margin-bottom:6px}
+.met{grid-template-columns:minmax(0,18fr) minmax(0,60fr)}.met .b0{padding-left:28px;padding-top:22px}.met .b0 h2{font-size:var(--t4);line-height:1.15}.met .b0 h2+p{margin-top:8px}
+.tt{font:700 var(--t2)/1.4 var(--ft);margin-top:22px;padding-bottom:4px;border-bottom:1px solid var(--rule)}.ty li{display:grid;grid-template-columns:1fr auto;padding:9px 0 3px}.tn b{font-weight:700}.tn{color:var(--ink-2)}.tn b{color:var(--ink)}
+.bk{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;height:18px;margin-top:4px;position:relative}.bk::after{content:"";position:absolute;left:calc(50% - 1px);width:2px;top:-2px;bottom:-2px;background:var(--ink)}.bk span{display:flex;gap:3px;padding:0 4px}.bk span:first-child{justify-content:flex-end}.bk i{width:9px;height:18px;background:var(--ink)}.bk .b2{background:var(--second)}
+.ld{margin-top:20px;padding-right:112px}.pl{position:relative;height:392px;margin:4px 0}.pl svg{width:100%;height:100%;overflow:visible;position:relative}.pl .z{position:absolute;left:0;right:0;height:5px;margin-top:-2px;background:var(--under)}.pl .lv{position:absolute;left:calc(100% + 12px);transform:translateY(-50%);font-weight:400;color:var(--ink-2);font-size:var(--t1)}
+.pl a{position:absolute;top:0;bottom:0;z-index:1}.pl a:hover{background:color-mix(in srgb,var(--act) 14%,transparent)}.pl a span{position:absolute;left:50%;transform:translate(-50%,-50%);background:var(--ground);padding:3px;line-height:0}.pl a .gl{width:15px;height:15px;vertical-align:0}
+.pl .end{position:absolute;left:calc(100% + 12px);transform:translateY(-50%);white-space:nowrap;font:400 var(--t3)/1 var(--fd)}
+.up,.dn{font-size:var(--t1);display:flex;align-items:center;gap:7px}.bar{width:9px;height:16px;background:var(--ink)}.bar.two2{background:var(--second)}
+.yl{position:relative;height:22px;border-top:1px solid var(--rule);margin-top:10px;font-size:var(--t1);color:var(--ink-2)}.yl span{position:absolute;top:4px;border-left:2px solid var(--edge);padding-left:5px;line-height:1.1}
+.mh{display:grid;grid-template-columns:30fr 18fr 30fr;font-size:var(--t3);padding-bottom:10px}.mh span:last-child{text-align:left;padding-left:24px}.mh span:first-child{text-align:right;padding-right:24px}
+.mt{margin-bottom:8px}.mt li{display:grid;grid-template-columns:30fr 18fr 30fr;border-top:1px solid var(--rule);align-items:center;min-height:78px}.mm{grid-column:2;grid-row:1;text-align:center}.mm .q{font-size:var(--t1)}.mb{grid-row:1;padding:12px 24px;align-self:stretch;display:grid;align-items:center}
+.wa .mb{grid-column:1;border-right:9px solid var(--ink)}.wb .mb{grid-column:3;border-left:9px solid var(--second)}.mt .sb{--sw:28px}
+.cr li{display:grid;grid-template-columns:30fr 18fr 30fr;min-height:52px;align-items:center;border-top:1px solid var(--rule)}.cl{text-align:center;font-weight:600;padding:0 6px}.cv{display:flex;align-items:center;gap:12px;color:var(--ink-2);padding:0 24px}.cv.sa{flex-direction:row-reverse}.vv{font:400 var(--t4)/1 var(--fd);min-width:92px;white-space:nowrap}.cv small{white-space:nowrap}.sa .vv{text-align:right}.ld1 .vv{color:var(--ink)}.cv small{font-size:var(--t2)}.cv em{font-style:normal;font-size:var(--t1)}.gp{width:calc(var(--w)*24px);height:16px;background:var(--ink);flex:none}.gp.gb{background:var(--second)}.ld1{color:var(--ink)}
+@media(max-width:1100px){.yl .opt{display:none}.dg{font-size:150px}.pn{font-size:var(--t4)}.flt .end{margin:0}}
+@media(max-width:759px){.vs{grid-template-columns:1fr}.net{left:0;right:0;width:auto;height:6px;top:calc(50% - 3px);bottom:auto}.swap{top:calc(50% - 22px);left:auto;right:16px}
+.hf,.hf.pa,.hf.pb{padding:14px 16px 20px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;min-height:164px;align-content:center}.hf .nmr{grid-column:1;grid-row:1;border:0;margin:0!important;padding:0!important;flex-direction:column!important;align-items:flex-start;gap:6px;align-self:end}.hf .fx{grid-column:1!important;grid-row:2;padding:10px 0 0!important;align-self:start}.fx .d{font-size:var(--t2);margin:0}.fx .q{font-size:var(--t1)}
+.pa .pn{text-align:left}.pn{font-size:var(--t4)}.hf .dg{grid-column:2!important;grid-row:1/3!important;border:0!important;padding:0;font-size:120px;align-self:center;text-align:right}
+.met{grid-template-columns:minmax(0,1fr)}.met .b0{padding:36px 0 0}.ld{padding-right:0}.pl{height:230px}.pl a .gl{width:11px;height:11px}.pl a span{padding:1px}.pl .end{left:auto;right:0;transform:translateY(-34px)}.pl .lv{left:auto;right:0;transform:translateY(-24px)}.yl span:last-child{border-left:0;border-right:2px solid var(--edge);padding:0 5px 0 0;transform:translateX(-100%)}.yl .opt{display:none}
+.mh{display:none}.mt li,.wa,.wb{grid-template-columns:minmax(0,1fr)}.mt li{padding:12px 14px;border:0 solid var(--ink);border-width:0 9px 0 0;border-right-color:transparent;padding-left:23px;box-shadow:0 1px var(--rule)}.mt li.wa{border-left:9px solid var(--ink);padding-left:14px}.mt li.wb{border-right-color:var(--second)}.mm{grid-column:1;text-align:left}.mb,.wa .mb,.wb .mb{grid-column:1;grid-row:2;border:0;padding:6px 0 0}.mt .sb{--sw:26px;font-size:var(--t3)}
+.cr li{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:10px 0;row-gap:2px}.cl{grid-column:1/3;grid-row:1;text-align:center}.cv{padding:0 10px;display:grid;grid-template-columns:auto 1fr;gap:5px 8px;min-height:34px;align-content:start;align-items:baseline}.cv.sa{border-right:2px solid var(--ink);grid-template-columns:1fr auto}.sa .vv{grid-column:2}.sa small{grid-column:1;grid-row:1;text-align:right}.gp{grid-row:2;grid-column:1/3}.sa .gp{justify-self:end}.vv{min-width:max-content}.gp{width:calc(var(--w)*12.5%);height:7px}.cv em{display:none}
+.flt .end{margin:0;width:100%}.flt .small{flex:1;justify-content:space-between}.flt .end .b{flex:1;justify-content:center}}
+@media(max-width:350px){.vv{font-size:var(--t3)}.hf .dg{font-size:96px}.cv small{font-size:var(--t1)}}
+</style><style id="combined">
+/* lawn green: greener and brighter than the court study's olive */
+:root{--second:#677880;--under:#7d9092;--grass:#2f6f2a;--grass-s:#1f4d1c;--grass-q:#dcecd6;--m-grass:#5f9a35}
+@media (prefers-color-scheme:dark){:root{--second:#77878d;--under:#617377;--grass:#24531f;--grass-s:#15330f;--grass-q:#cadfc4;--m-grass:#7aac50}.c-grass{--path:#37782f}}
+/* set cells: solid = set won */
+.sb{--sw:32px;row-gap:3px;line-height:1.5}
+.sb .g1{margin-inline:1.5px;align-self:stretch;display:grid;place-items:center;min-height:26px}
+.sb .g1.x{background:var(--ink);color:var(--ground)}
+.sb .g1.x.pb{background:var(--second);color:#fff}
+@media (prefers-color-scheme:dark){.sb .g1.x.pb{color:#0b1213}}
+.on .sb .g1.x{background:var(--paint);color:var(--court)}
+.sb.hero{row-gap:0}
+.sb.hero .g1{margin:12px 4px;min-height:76px;line-height:1}
+.sb.hero .g1:not(.x):not(.rt):not(:empty){box-shadow:inset 0 0 0 2px var(--quiet)}
+@media(max-width:759px){.sb:not(.hero){--sw:27px!important}.sb.hero .g1{margin:10px 2px;min-height:44px}}
+@media(max-width:350px){.sb:not(.hero){--sw:21px!important}.sb .g1{margin-inline:1px}}
+/* raised tiebreak number stays inside its own cell */
+.sb{--sw:34px}.sb .g1 sup{position:static;display:inline;vertical-align:super;font-size:11px;line-height:0;margin-left:1px}
+.sb .g1:has(sup){display:block;text-align:center;line-height:26px}
+.sb.card .g1:has(sup){line-height:33px}
+/* every block names its subject, scope and source */
+.w.g{position:relative}.w.g[data-scope]::after{content:attr(data-scope);position:absolute;right:0;top:-26px;font-size:var(--t1);color:var(--ink-2);white-space:nowrap}
+/* home: the newest final opens the page */
+.split{display:grid;grid-template-columns:minmax(0,1fr) 448px;gap:0 56px;align-items:center}.split .tile{border:3px solid var(--paint);padding:18px 24px 20px}.split .tile .kick{font-weight:600}
+.split .tile h2{font-size:var(--t5);line-height:1.15;margin:6px 0 2px}.split .tile .sb{margin-top:16px}
+/* the draw hangs from the final above it */
+.dm .r0{display:none}
+@media(max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}.split .tile{margin:18px 0 14px}}
+@media(max-width:759px){.sb:not(.hero){--sw:28px!important}.sb .g1:has(sup){line-height:30px}.split .tile{padding:12px 14px 14px}.split .tile .sb{margin-top:8px}.sb.hero .g1{font-size:21px}}
+@media(max-width:350px){.sb:not(.hero){--sw:22px!important}.sb .g1 sup{font-size:10px;margin-left:0}}
+</style></head>
+<body class="c-hard">
+<header class="hd on sur"><div class="w"><a class="mark" href="home.html" aria-label="courtvision, home">court<i></i>vision</a><button class="hs" type="button"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.400" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5.800"/><path d="M12 12l5 5"/></svg><span class="nw">Search players, tournaments, matchups</span></button><nav aria-label="Main"><a href="#matchup" aria-current=page>Matchup</a><a href="#tournaments">Tournaments</a><a href="#records">Records</a><a href="#lab">Lab</a></nav>
+<button class="th" type="button" aria-label="Theme: auto. Change theme"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1.200" y="1.200" width="15.600" height="15.600" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M9 1h8v16H9z" fill="currentColor"/></svg><span>Auto</span></button>
+<div class="hb"><button class="ib" type="button" aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.400" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5.800"/><path d="M12 12l5 5"/></svg></button><button class="ib" type="button" aria-label="Menu"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 0h22v3H0zM0 11h22v3H0z" fill="currentColor"/></svg></button></div></div></header><main><section class="court on"><div class="side"></div><div class="vs"><div class="hf pa"><div class="nmr"><h1 class="pn"><a class="n" href="#jannik-sinner">Jannik Sinner</a></h1><button class="b" type="button" aria-label="Change Jannik Sinner">Change</button></div><p class="dg d">7</p><div class="fx"><p class="d">Won the last 2</p><p class="q">since the event of 9 Nov 2025</p></div></div><span class="net"></span><button class="swap" type="button" aria-label="Swap players"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 4.500h17M14 1l4 3.500L14 8M19 11.500H2M6 8l-4 3.500L6 15"/></svg></button><div class="hf pb"><div class="nmr"><h1 class="pn"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a></h1><button class="b" type="button" aria-label="Change Carlos Alcaraz">Change</button></div><p class="dg d">11</p><div class="fx"><p class="d">Leads by 4</p><p class="q">18 meetings, walkovers excluded</p></div></div></div>
+<div class="side"></div><div class="tram"><div class="w"><div class="flt" style="flex:1"><div class="seg big" role="group" aria-label="Surface"><button aria-pressed="true">All surfaces</button><button aria-pressed="false"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg>Hard</button><button aria-pressed="false"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg>Clay</button><button aria-pressed="false"><svg class="gl grass" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0L11 11H0z"/></svg>Grass</button><button aria-pressed="false"><svg class="gl carpet" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0L11 5.5 5.5 11 0 5.5z"/></svg>Carpet</button></div><span class="sel big"><select aria-label="Level"><option>All levels</option></select><svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></span><span class="sel big"><select aria-label="From year"><option>2019</option></select><svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></span><span class="sel big"><select aria-label="To year"><option>2026</option></select><svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></span><button class="b small" type="button">All meetings <svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></button><div class="acts end"><button class="b" type="button">Copy link</button><button class="b" type="button">Copy citation</button></div></div></div></div></section>
+<nav class="nav on sur" aria-label="On this page"><div class="w"><span class="who">Sinner 7–11 Alcaraz</span><a href="#met" aria-current=true>Where they’ve met</a><a href="#meetings">Every meeting</a><a href="#careers">Two careers</a><button class="b pick" type="button">On this page <svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></button></div></nav>
+<section class="s" id="met"><div data-scope="Sinner v Alcaraz · all 18 meetings · courtvision" class="w g met"><div class="h"><h2>Where they’ve met</h2><p>Who wins on each surface and at each level? One block per match.</p><h3 class="tt">Surface</h3><ol class="ty"><li><span class="tl"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span></span><span class="tn num"><b>3</b>–<b>7</b></span><span class="bk" aria-hidden="true"><span><i></i><i></i><i></i></span><span><i class=b2></i><i class=b2></i><i class=b2></i><i class=b2></i><i class=b2></i><i class=b2></i><i class=b2></i></span></span></li><li><span class="tl"><span class="sf"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg> Clay</span></span><span class="tn num"><b>2</b>–<b>4</b></span><span class="bk" aria-hidden="true"><span><i></i><i></i></span><span><i class=b2></i><i class=b2></i><i class=b2></i><i class=b2></i></span></span></li><li><span class="tl"><span class="sf"><svg class="gl grass" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0L11 11H0z"/></svg> Grass</span></span><span class="tn num"><b>2</b>–<b>0</b></span><span class="bk" aria-hidden="true"><span><i></i><i></i></span><span></span></span></li></ol><h3 class="tt">Level</h3><ol class="ty"><li><span class="tl">Grand Slam</span><span class="tn num"><b>2</b>–<b>4</b></span><span class="bk" aria-hidden="true"><span><i></i><i></i></span><span><i class=b2></i><i class=b2></i><i class=b2></i><i class=b2></i></span></span></li><li><span class="tl">Masters 1000</span><span class="tn num"><b>2</b>–<b>5</b></span><span class="bk" aria-hidden="true"><span><i></i><i></i></span><span><i class=b2></i><i class=b2></i><i class=b2></i><i class=b2></i><i class=b2></i></span></span></li><li><span class="tl">ATP 250/500</span><span class="tn num"><b>2</b>–<b>1</b></span><span class="bk" aria-hidden="true"><span><i></i><i></i></span><span><i class=b2></i></span></span></li><li><span class="tl">Tour Finals</span><span class="tn num"><b>1</b>–<b>0</b></span><span class="bk" aria-hidden="true"><span><i></i></span><span></span></span></li><li><span class="tl">Challenger</span><span class="tn num"><b>0</b>–<b>1</b></span><span class="bk" aria-hidden="true"><span></span><span><i class=b2></i></span></span></li></ol></div><div class="b0"><h2>Running lead</h2><p class="q">Who has been ahead, and since when?</p><div class="ld"><p class="up"><i class="bar"></i>Sinner ahead</p><div class="pl"><span class="z" style="top:12.50%"></span><b class="lv" style="top:12.50%">Level</b><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12.50V25.00H5.56V37.50H11.11V25.00H16.67V12.50H22.22V25.00H27.78V37.50H33.33V25.00H38.89V12.50H44.44V25.00H50.00V37.50H55.56V50.00H61.11V62.50H66.67V75.00H72.22V62.50H77.78V75.00H83.33V87.50H88.89V75.00H94.44V62.50H100.00" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><a href="#m0" style="left:0.00%;width:5.56%" aria-label="2019 Villena CH R64: Alcaraz won 6-2 3-6 6-3" title="2019 Villena CH R64: Alcaraz won 6-2 3-6 6-3"><span style="top:25.00%"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg></span></a><a href="#m1" style="left:5.56%;width:5.56%" aria-label="2021 Paris Masters R32: Alcaraz won 7-6(1) 7-5" title="2021 Paris Masters R32: Alcaraz won 7-6(1) 7-5"><span style="top:37.50%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m2" style="left:11.11%;width:5.56%" aria-label="2022 Wimbledon R16: Sinner won 6-1 6-4 6-7(8) 6-3" title="2022 Wimbledon R16: Sinner won 6-1 6-4 6-7(8) 6-3"><span style="top:25.00%"><svg class="gl grass" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0L11 11H0z"/></svg></span></a><a href="#m3" style="left:16.67%;width:5.56%" aria-label="2022 Umag F: Sinner won 6-7(5) 6-1 6-1" title="2022 Umag F: Sinner won 6-7(5) 6-1 6-1"><span style="top:12.50%"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg></span></a><a href="#m4" style="left:22.22%;width:5.56%" aria-label="2022 US Open QF: Alcaraz won 6-3 6-7(7) 6-7(0) 7-5 6-3" title="2022 US Open QF: Alcaraz won 6-3 6-7(7) 6-7(0) 7-5 6-3"><span style="top:25.00%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m5" style="left:27.78%;width:5.56%" aria-label="2023 Indian Wells Masters SF: Alcaraz won 7-6(4) 6-3" title="2023 Indian Wells Masters SF: Alcaraz won 7-6(4) 6-3"><span style="top:37.50%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m6" style="left:33.33%;width:5.56%" aria-label="2023 Miami Masters SF: Sinner won 6-7(4) 6-4 6-2" title="2023 Miami Masters SF: Sinner won 6-7(4) 6-4 6-2"><span style="top:25.00%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m7" style="left:38.89%;width:5.56%" aria-label="2023 Beijing SF: Sinner won 7-6(4) 6-1" title="2023 Beijing SF: Sinner won 7-6(4) 6-1"><span style="top:12.50%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m8" style="left:44.44%;width:5.56%" aria-label="2024 Indian Wells Masters SF: Alcaraz won 1-6 6-3 6-2" title="2024 Indian Wells Masters SF: Alcaraz won 1-6 6-3 6-2"><span style="top:25.00%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m9" style="left:50.00%;width:5.56%" aria-label="2024 Roland Garros SF: Alcaraz won 2-6 6-3 3-6 6-4 6-3" title="2024 Roland Garros SF: Alcaraz won 2-6 6-3 3-6 6-4 6-3"><span style="top:37.50%"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg></span></a><a href="#m10" style="left:55.56%;width:5.56%" aria-label="2024 Beijing F: Alcaraz won 6-7(6) 6-4 7-6(3)" title="2024 Beijing F: Alcaraz won 6-7(6) 6-4 7-6(3)"><span style="top:50.00%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m11" style="left:61.11%;width:5.56%" aria-label="2025 Rome Masters F: Alcaraz won 7-6(5) 6-1" title="2025 Rome Masters F: Alcaraz won 7-6(5) 6-1"><span style="top:62.50%"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg></span></a><a href="#m12" style="left:66.67%;width:5.56%" aria-label="2025 Roland Garros F: Alcaraz won 4-6 6-7(4) 6-4 7-6(3) 7-6(2)" title="2025 Roland Garros F: Alcaraz won 4-6 6-7(4) 6-4 7-6(3) 7-6(2)"><span style="top:75.00%"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg></span></a><a href="#m13" style="left:72.22%;width:5.56%" aria-label="2025 Wimbledon F: Sinner won 4-6 6-4 6-4 6-4" title="2025 Wimbledon F: Sinner won 4-6 6-4 6-4 6-4"><span style="top:62.50%"><svg class="gl grass" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0L11 11H0z"/></svg></span></a><a href="#m14" style="left:77.78%;width:5.56%" aria-label="2025 Cincinnati Masters F: Alcaraz won 5-0 RET" title="2025 Cincinnati Masters F: Alcaraz won 5-0 RET"><span style="top:75.00%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m15" style="left:83.33%;width:5.56%" aria-label="2025 US Open F: Alcaraz won 6-2 3-6 6-1 6-4" title="2025 US Open F: Alcaraz won 6-2 3-6 6-1 6-4"><span style="top:87.50%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m16" style="left:88.89%;width:5.56%" aria-label="2025 Tour Finals F: Sinner won 7-6(4) 7-5" title="2025 Tour Finals F: Sinner won 7-6(4) 7-5"><span style="top:75.00%"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg></span></a><a href="#m17" style="left:94.44%;width:5.56%" aria-label="2026 Monte Carlo Masters F: Sinner won 7-6(5) 6-3" title="2026 Monte Carlo Masters F: Sinner won 7-6(5) 6-3"><span style="top:62.50%"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg></span></a><b class="end" style="top:62.50%">Alcaraz +4</b></div><p class="dn"><i class="bar two2"></i>Alcaraz ahead</p><div class="yl" aria-hidden="true"><span style="left:0.00%">2019</span><span style="left:5.56%" class=opt>2021</span><span style="left:11.11%" class=opt>2022</span><span style="left:27.78%">2023</span><span style="left:44.44%">2024</span><span style="left:61.11%">2025</span><span style="left:94.44%">2026</span></div></div><p class="note">One step per meeting, oldest first: up when Sinner won, down when Alcaraz won. <span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> <span class="sf"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg> Clay</span> <span class="sf"><svg class="gl grass" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0L11 11H0z"/></svg> Grass</span></p></div></div></section>
+<section class="s" id="meetings"><div data-scope="Sinner v Alcaraz · all 18 meetings · courtvision" class="w g full mid"><div class="h"><h2>Every meeting</h2><p>Each match sits on the winner’s side.</p></div><div class="b0"><div class="mh" aria-hidden="true"><span class="d">Sinner won</span><span></span><span class="d">Alcaraz won</span></div><ol class="mt"><li class="wa"><div class="mm"><p><b><a class="n" href="#monte-carlo-masters">Monte Carlo Masters</a></b> Final</p> <p class="q"><span class="sf"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg> Clay</span> · began 5 Apr 2026 · 2:15</p></div><div class="mb"><div class="sb " style="--n:5"><span class="sr">Jannik Sinner d. Carlos Alcaraz 7-6(5) 6-3</span><div class="nm win"><a class="n" href="#jannik-sinner">Jannik Sinner</a><span class="rk">(2)</span></div><div class="g1 x" aria-hidden="true">7</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a><span class="rk">(1)</span></div><div class="g1" aria-hidden="true">6<sup>5</sup></div><div class="g1" aria-hidden="true">3</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div></div></div></li><li class="wa"><div class="mm"><p><b><a class="n" href="#tour-finals">Tour Finals</a></b> Final</p> <p class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · began 9 Nov 2025 · 2:15</p></div><div class="mb"><div class="sb " style="--n:5"><span class="sr">Jannik Sinner d. Carlos Alcaraz 7-6(4) 7-5</span><div class="nm win"><a class="n" href="#jannik-sinner">Jannik Sinner</a><span class="rk">(2)</span></div><div class="g1 x" aria-hidden="true">7</div><div class="g1 x" aria-hidden="true">7</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a><span class="rk">(1)</span></div><div class="g1" aria-hidden="true">6<sup>4</sup></div><div class="g1" aria-hidden="true">5</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div></div></div></li><li class="wb"><div class="mm"><p><b><a class="n" href="#us-open">US Open</a></b> Final</p> <p class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · began 25 Aug 2025 · 2:42</p></div><div class="mb"><div class="sb " style="--n:5"><span class="sr">Carlos Alcaraz d. Jannik Sinner 6-2 3-6 6-1 6-4</span><div class="nm win"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a><span class="rk">(2)</span></div><div class="g1 x pb" aria-hidden="true">6</div><div class="g1" aria-hidden="true">3</div><div class="g1 x pb" aria-hidden="true">6</div><div class="g1 x pb" aria-hidden="true">6</div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#jannik-sinner">Jannik Sinner</a><span class="rk">(1)</span></div><div class="g1" aria-hidden="true">2</div><div class="g1 x" aria-hidden="true">6</div><div class="g1" aria-hidden="true">1</div><div class="g1" aria-hidden="true">4</div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div></div></div></li><li class="wb"><div class="mm"><p><b><a class="n" href="#cincinnati-masters">Cincinnati Masters</a></b> Final</p> <p class="q"><span class="sf"><svg class="gl hard" viewBox="0 0 11 11" aria-hidden="true"><rect width="11" height="11"/></svg> Hard</span> · began 7 Aug 2025 · 0:23</p></div><div class="mb"><div class="sb " style="--n:5"><span class="sr">Carlos Alcaraz d. Jannik Sinner 5-0 RET</span><div class="nm win"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a><span class="rk">(2)</span></div><div class="g1 x pb" aria-hidden="true">5</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#jannik-sinner">Jannik Sinner</a><span class="rk">(1)</span></div><div class="g1" aria-hidden="true">0</div><div class="g1 rt" aria-hidden="true">RET</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div></div></div></li><li class="wa"><div class="mm"><p><b><a class="n" href="#wimbledon">Wimbledon</a></b> Final</p> <p class="q"><span class="sf"><svg class="gl grass" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0L11 11H0z"/></svg> Grass</span> · began 30 Jun 2025 · 3:04</p></div><div class="mb"><div class="sb " style="--n:5"><span class="sr">Jannik Sinner d. Carlos Alcaraz 4-6 6-4 6-4 6-4</span><div class="nm win"><a class="n" href="#jannik-sinner">Jannik Sinner</a><span class="rk">(1)</span></div><div class="g1" aria-hidden="true">4</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a><span class="rk">(2)</span></div><div class="g1 x pb" aria-hidden="true">6</div><div class="g1" aria-hidden="true">4</div><div class="g1" aria-hidden="true">4</div><div class="g1" aria-hidden="true">4</div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div></div></div></li><li class="wb"><div class="mm"><p><b><a class="n" href="#roland-garros">Roland Garros</a></b> Final</p> <p class="q"><span class="sf"><svg class="gl clay" viewBox="0 0 11 11" aria-hidden="true"><circle cx="5.5" cy="5.5" r="5.5"/></svg> Clay</span> · began 26 May 2025 · 5:29</p></div><div class="mb"><div class="sb " style="--n:5"><span class="sr">Carlos Alcaraz d. Jannik Sinner 4-6 6-7(4) 6-4 7-6(3) 7-6(2)</span><div class="nm win"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a><span class="rk">(2)</span></div><div class="g1" aria-hidden="true">4</div><div class="g1" aria-hidden="true">6<sup>4</sup></div><div class="g1 x pb" aria-hidden="true">6</div><div class="g1 x pb" aria-hidden="true">7</div><div class="g1 x pb" aria-hidden="true">7</div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#jannik-sinner">Jannik Sinner</a><span class="rk">(1)</span></div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">4</div><div class="g1" aria-hidden="true">6<sup>3</sup></div><div class="g1" aria-hidden="true">6<sup>2</sup></div><div class="rt" aria-hidden="true"></div></div></div></li></ol><a class="act" href="#all">All 18 meetings</a></div></div></section>
+<section class="s" id="careers"><div data-scope="Sinner v Alcaraz · all 18 meetings · courtvision" class="w g full mid"><div class="h"><h2>The two careers</h2><p>How do they compare against everyone else?</p></div><div class="b0"><div class="mh" aria-hidden="true"><span class="d">Sinner</span><span></span><span class="d">Alcaraz</span></div><ol class="cr"><li><span class="cv sa"><span class="vv num">77.8%</span><small>432–123</small></span><span class="cl">Record</span><span class="cv sb ld1"><span class="vv num">81.9%</span><small>403–89</small><i class="gp gb" style="--w:4.1"></i><em>+4.1</em></span></li><li><span class="cv sa"><span class="vv num">65.1%</span><small>69–37</small></span><span class="cl">vs top 10</span><span class="cv sb ld1"><span class="vv num">71.4%</span><small>65–26</small><i class="gp gb" style="--w:6.3"></i><em>+6.3</em></span></li><li><span class="cv sa"><span class="vv num">5</span></span><span class="cl">Grand Slams</span><span class="cv sb ld1"><span class="vv num">7</span></span></li><li><span class="cv sa ld1"><span class="vv num">26</span></span><span class="cl">Tour titles</span><span class="cv sb"><span class="vv num">24</span></span></li><li><span class="cv sa"><span class="vv num">#1</span></span><span class="cl">Career high</span><span class="cv sb"><span class="vv num">#1</span></span></li><li><span class="cv sa ld1"><span class="vv num">8.2%</span><i class="gp ga" style="--w:3.0"></i><em>+3.0</em></span><span class="cl">Ace %</span><span class="cv sb"><span class="vv num">5.2%</span></span></li><li><span class="cv sa ld1"><span class="vv num">75.6%</span><i class="gp ga" style="--w:4.4"></i><em>+4.4</em></span><span class="cl">1st serve won</span><span class="cv sb"><span class="vv num">71.2%</span></span></li><li><span class="cv sa"><span class="vv num">55.1%</span></span><span class="cl">2nd serve won</span><span class="cv sb"><span class="vv num">55.8%</span></span></li><li><span class="cv sa ld1"><span class="vv num">66.2%</span><i class="gp ga" style="--w:2.4"></i><em>+2.4</em></span><span class="cl">Break points saved</span><span class="cv sb"><span class="vv num">63.8%</span></span></li><li><span class="cv sa"><span class="vv num">32.6%</span></span><span class="cl">1st-serve return won</span><span class="cv sb ld1"><span class="vv num">34.9%</span><i class="gp gb" style="--w:2.3"></i><em>+2.3</em></span></li><li><span class="cv sa"><span class="vv num">54.1%</span></span><span class="cl">2nd-serve return won</span><span class="cv sb"><span class="vv num">53.8%</span></span></li><li><span class="cv sa"><span class="vv num">42.4%</span></span><span class="cl">Break points converted</span><span class="cv sb"><span class="vv num">42.7%</span></span></li></ol><p class="note">Bars show the gap in percentage points, on the leader’s side. Gaps under 1.0 point are left unmarked. Point statistics cover 508 of Sinner’s 555 matches and 458 of Alcaraz’s 492.</p></div></div></section>
+</main><footer class="ft on sur"><div class="w"><span>Match data from Tennis Abstract / Jeff Sackmann</span><a class="n" href="#about">About the data</a><span class="q end"><span class="nw">Data through 14 Dec 2026</span> · <span class="nw">1,117,966 matches</span> · <span class="nw">1910–2026</span></span></div></footer>
+</body></html>

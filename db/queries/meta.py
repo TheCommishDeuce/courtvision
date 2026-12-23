@@ -217,6 +217,11 @@ _STORY_BOARD = {
     'longest_streak':  'streak',
 }
 
+# Same floors as the Records boards the cards link to, so a card never names a
+# player its own board leaves out (frontend/src/lib/constants.ts).
+MIN_COUNT_MATCHES = 10
+MIN_RATE_MATCHES = 20
+
 
 def q_storylines(
     con: duckdb.DuckDBPyConnection,
@@ -243,11 +248,11 @@ def q_storylines(
         if key in cache:
             return cache[key]
         if source == 'activity':
-            df = q_leaders_activity_combined(con, tour, None, year, year, LEVEL, min_matches=12)
+            df = q_leaders_activity_combined(con, tour, None, year, year, LEVEL, min_matches=MIN_COUNT_MATCHES)
         elif source == 'serve':
-            df = q_leaders_serve(con, tour, None, year, year, 10, LEVEL)
+            df = q_leaders_serve(con, tour, None, year, year, MIN_RATE_MATCHES, LEVEL)
         elif source == 'return':
-            df = q_leaders_return(con, tour, None, year, year, 10, LEVEL)
+            df = q_leaders_return(con, tour, None, year, year, MIN_RATE_MATCHES, LEVEL)
         elif source == 'streak':
             df = q_leaders_streaks(con, tour, None, year, year, LEVEL)
         else:

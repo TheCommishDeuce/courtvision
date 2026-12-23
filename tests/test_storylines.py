@@ -1,12 +1,15 @@
 """Home-page storylines rotate once a day, not on every request."""
 from __future__ import annotations
 
+import inspect
+import re
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from db.queries import meta
+from db.queries import leaders, meta
 
 _COLUMNS = [
     "wins", "win_pct", "tb_won", "upset_wins", "comebacks", "total_aces", "ace_pct",
@@ -46,3 +49,36 @@ def test_cards_change_across_days() -> None:
 def test_links_point_at_the_season_of_the_given_day() -> None:
     story = meta.q_storylines(None, limit=1, today=date(2025, 3, 1))[0]
     assert "y0=2025&y1=2025" in story["link"]
+
+
+def test_cards_use_the_minimums_of_the_boards_they_link_to(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A card must never name a player its own Records board leaves out."""
+    constants = (Path(__file__).parents[1] / "frontend/src/lib/constants.ts").read_text()
+
+    def board_minimum(name: str) -> int:
+        match = re.search(rf"{name} = (\d+)", constants)
+        assert match, f"{name} not found in constants.ts"
+        return int(match[1])
+
+    expected = {
+        "q_leaders_activity_combined": board_minimum("MIN_COUNT_MATCHES"),
+        "q_leaders_serve": board_minimum("MIN_RATE_MATCHES"),
+        "q_leaders_return": board_minimum("MIN_RATE_MATCHES"),
+    }
+    used: dict[str, int] = {}
+
+    def spy(name: str):
+        signature = inspect.signature(getattr(leaders, name))
+        fake = getattr(meta, name)
+
+        def call(*args, **kwargs) -> pd.DataFrame:
+            used[name] = signature.bind(*args, **kwargs).arguments["min_matches"]
+            return fake()
+
+        return call
+
+    for name in expected:
+        monkeypatch.setattr(meta, name, spy(name))
+
+    meta.q_storylines(None, limit=len(meta._STORY_STATS), today=date(2026, 9, 30))
+    assert used == expected
