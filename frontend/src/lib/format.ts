@@ -51,7 +51,7 @@ export function record(wins: number, losses: number): RecordFigures {
   const total = wins + losses;
   return {
     pct: total ? fmtPct((wins / total) * 100) : '—',
-    wl: `${wins}–${losses}`,
+    wl: `${fmtInt(wins)}–${fmtInt(losses)}`,
     total,
     low: total < LOW_SAMPLE,
   };
@@ -59,11 +59,43 @@ export function record(wins: number, losses: number): RecordFigures {
 
 const ROUND_NAME: Record<string, string> = {
   F: 'Final', SF: 'Semifinal', QF: 'Quarterfinal', R16: 'Round of 16', R32: 'Round of 32', R64: 'Round of 64',
-  R128: 'Round of 128', RR: 'Round robin', BR: 'Bronze medal match', ER: 'Early round',
-  Q1: 'Qualifying round 1', Q2: 'Qualifying round 2', Q3: 'Qualifying round 3',
+  R128: 'Round of 128', RR: 'Round robin', BR: 'Third place', ER: 'Early round',
+  Q1: 'Qualifying 1', Q2: 'Qualifying 2', Q3: 'Qualifying 3', Q4: 'Qualifying 4',
 };
 
 export const roundName = (round: string): string => ROUND_NAME[round] ?? round;
+
+/** The round as a heading over its matches. */
+export const roundTitle = (round: string): string =>
+  ({ SF: 'Semifinals', QF: 'Quarterfinals', R128: 'First round' })[round] ?? roundName(round);
+
+const PARTICLES = new Set(['de', 'del', 'della', 'di', 'da', 'dos', 'du', 'van', 'von', 'der', 'den', 'ter', 'la', 'le', 'el']);
+
+/** The last name with its particles: "De Minaur", "Van De Zandschulp". Double surnames cannot be told from middle names. */
+export function surname(name: string): string {
+  const words = name.split(' ');
+  let from = words.length - 1;
+  while (from > 1 && PARTICLES.has(words[from - 1].toLowerCase())) from -= 1;
+  return words.slice(from).join(' ');
+}
+
+/** Raw codes that old matches still carry instead of a level name: E and QS are professional events before the tour. */
+const LEVEL_NAME: Record<string, string> = { E: 'Other events', QS: 'Other events', J: 'Juniors', '20': 'ITF' };
+
+/**
+ * A level as the site names it: the WTA's top tier is "WTA 1000". What the
+ * data calls the men's "Qualifying" level is 1957–1978 events that were
+ * played to a final, so those are "Other events" too.
+ */
+export function levelLabel(level: string | null | undefined, tour?: string | null): string {
+  if (!level) return '';
+  if (level === 'Masters 1000' && tour === 'F') return 'WTA 1000';
+  if (level === 'Qualifying' && tour === 'M') return LEVEL_NAME.QS;
+  return LEVEL_NAME[level] ?? level;
+}
+
+/** The data stores the day an event started, not the day of the match, so dates say so. */
+export const began = (iso: string | null | undefined): string => `began ${fmtDate(iso)}`;
 
 export const tourLabel = (tour: string | null | undefined): string => (tour === 'F' ? 'WTA' : tour === 'M' ? 'ATP' : '');
 

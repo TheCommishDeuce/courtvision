@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from '../api/http';
 import { memoryStorage, renderAt } from '../test/render';
@@ -40,19 +40,22 @@ describe('HomePage', () => {
     vi.mocked(get).mockReset();
   });
 
-  it('shows the hero with freshness and fills the search from a chip', async () => {
+  it('opens on the search, with places to start and how fresh the data is', async () => {
     mockApi();
     renderAt(<HomePage />);
-    expect(await screen.findByText(/1,069,410 matches · 1910–2026 · data through 10 Aug 2026/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Wimbledon 2025' }));
-    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('Wimbledon 2025'));
+    expect(screen.getByRole('combobox')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Wimbledon 2025' })).toHaveAttribute('href', '/tournament/wimbledon/2025?tour=M');
+    expect(screen.getByRole('link', { name: 'Sinner vs Alcaraz' })).toHaveAttribute('href', '/versus/jannik-sinner/carlos-alcaraz');
+    expect(await screen.findByText('Data through 10 Aug 2026')).toBeInTheDocument();
+    expect(screen.getByText('1,069,410 matches')).toBeInTheDocument();
   });
 
-  it('links storyline cards to the v1 Records address', async () => {
+  it('links each season leader to the player and to the board', async () => {
     mockApi();
     renderAt(<HomePage />);
-    const card = await screen.findByRole('link', { name: /Jannik Sinner leads the ATP in wins/ });
-    expect(card).toHaveAttribute('href', '/records?board=wins&tour=M&level=All+Tour&from=2026&to=2026');
+    const board = await screen.findByRole('link', { name: 'ATP · Wins' });
+    expect(screen.getByRole('link', { name: 'Jannik Sinner' })).toHaveAttribute('href', '/player/jannik-sinner');
+    expect(board).toHaveAttribute('href', '/records?board=wins&tour=M&level=All+Tour&from=2026&to=2026');
   });
 
   it('lists the six Lab questions', () => {
@@ -66,17 +69,20 @@ describe('HomePage', () => {
   it('links champions to the tournament-year and players', async () => {
     mockApi();
     renderAt(<HomePage />);
-    expect(await screen.findByRole('link', { name: 'Roland Garros' })).toHaveAttribute('href', '/tournament/roland-garros/2026?tour=M');
-    expect(screen.getByRole('link', { name: 'Alexander Zverev' })).toHaveAttribute('href', '/player/alexander-zverev');
+    // The newest final leads the page; “Try” links the event itself.
+    expect(await screen.findByRole('link', { name: 'Alexander Zverev' })).toHaveAttribute('href', '/player/alexander-zverev');
+    const events = screen.getAllByRole('link', { name: 'Roland Garros' }).map(a => a.getAttribute('href'));
+    expect(events).toEqual(expect.arrayContaining(['/tournament/roland-garros/2026?tour=M', '/tournament/roland-garros']));
     expect(get).toHaveBeenCalledWith('/tournament/recent-champions', { tour: 'M', limit: 8, span: 'recent' });
   });
 
-  it('orders upsets by ranking gap', async () => {
-    mockApi();
+  it('orders upsets by ranking gap, and leaves out near-equals', async () => {
+    mockApi({ '/meta/recent-upsets': () => [upset('Small Gap', 150, 100), upset('Middle Gap', 90, 20), upset('Robin Montgomery', 484, 109)] });
     renderAt(<HomePage />);
-    const first = await screen.findByLabelText('Ranking gap 375');
-    const second = screen.getByLabelText('Ranking gap 50');
+    const [first] = await screen.findAllByText(/^upset \+375/);
+    const [second] = screen.getAllByText(/^upset \+70/);
     expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('Small Gap')).toBeNull();
     expect(screen.getAllByRole('link', { name: "'s-Hertogenbosch" })[0]).toHaveAttribute('href', '/tournament/s-hertogenbosch/2026?tour=F');
   });
 
@@ -85,10 +91,10 @@ describe('HomePage', () => {
     mockApi({ '/meta/storylines': () => { if (fail) throw new Error('down'); return [STORY]; } });
     renderAt(<HomePage />);
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('This season’s leaders didn’t load');
-    expect(await screen.findByRole('link', { name: 'Roland Garros' })).toBeInTheDocument();
+    expect(alert).toHaveTextContent('This season’s leaders did not load');
+    expect(await screen.findByRole('link', { name: 'Alexander Zverev' })).toBeInTheDocument();
     fail = false;
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('link', { name: /Jannik Sinner leads/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Jannik Sinner' })).toBeInTheDocument();
   });
 });

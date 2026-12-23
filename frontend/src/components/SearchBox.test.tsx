@@ -42,7 +42,7 @@ describe('SearchBox', () => {
 
     expect(await screen.findByText('ATP players')).toBeInTheDocument();
     expect(screen.getByText('WTA players')).toBeInTheDocument();
-    expect(screen.getAllByText('ITA · 2018–2026 · career high #1')).toHaveLength(1);
+    expect(screen.getAllByText('ATP · Italy · 2018–2026 · career high #1')).toHaveLength(1);
 
     const options = screen.getAllByRole('option');
     expect(options[0]).toHaveAttribute('aria-selected', 'true');

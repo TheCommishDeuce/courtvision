@@ -9,6 +9,7 @@ describe('Lab examples', () => {
     for (const e of LAB_EXAMPLES) {
       expect(e.question).toMatch(/\?$/);
       expect(e.teaser).toMatch(/^e\.g\. /);
+      expect(e.evidence).toMatch(/^\d/);
       // Leading comments are allowed, as api/routers/query.py strips them too.
       expect(e.sql.replace(/^(?:\s|--[^\n]*\n)+/, '')).toMatch(/^(SELECT|WITH)\b/);
       expect(e.sql).not.toMatch(/;\s*$/);

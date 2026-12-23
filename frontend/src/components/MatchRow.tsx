@@ -1,153 +1,135 @@
 /**
- * Match row + statistics panel (DESIGN.md › Shared patterns › Match row).
- * Desktop: one grid row. Below 1000px: a card. Use MatchList to get the header
- * row and the layout switch; MatchRow alone takes `card` explicitly.
+ * A match: its event, the set cells, its duration, and a chevron that opens
+ * the point statistics. One line on wide screens, stacked below 1000 px with
+ * nothing dropped. Use MatchList for a list; MatchRow alone takes `card`.
  */
-import { useState, type MouseEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
 import { useViewportWidth, CARD_ROWS_MAX } from '../hooks/useViewport';
-import { fmtDate, fmtDuration, fmtRankParen, roundName } from '../lib/format';
-import { hasPointStats, statLines, type MatchRowData } from '../lib/matches';
-import { playerPath, tournamentPath } from '../lib/slug';
-import { ResultChip, SurfaceTag, UpsetTag } from './Tags';
+import { began, fmtDuration, roundName, surname } from '../lib/format';
+import { hasPointStats, statLines, type MatchRowData, type StatFigure } from '../lib/matches';
+import { setColumns, upsetGap } from '../lib/score';
+import { Chevron } from './Icons';
+import SetBlock from './SetCells';
+import { EventLink, SurfaceTag } from './Tags';
 
-const stop = (e: MouseEvent) => e.stopPropagation();
+function Figure({ f, better }: { f: StatFigure; better: boolean }) {
+  return <>{better ? <b>{f.text}</b> : f.text}{f.note && <> <small>{f.note}</small></>}</>;
+}
 
-function StatsPanel({ m }: { m: MatchRowData }) {
-  if (!hasPointStats(m)) return <p className="cv-no-stats">No point statistics for this match.</p>;
+export function StatsPanel({ m }: { m: MatchRowData }) {
+  if (!hasPointStats(m)) return <p className="cv-quiet">No point statistics for this match.</p>;
   return (
-    <div role="table" aria-label="Match statistics" className="cv-stats-table">
-      <div role="row" className="cv-stats-row cv-stats-row--head">
-        <span role="columnheader"><span className="cv-visually-hidden">Statistic</span></span>
-        <span role="columnheader">{m.winner.name}</span>
-        <span role="columnheader">{m.loser.name}</span>
-      </div>
-      {statLines(m).map(l => (
-        <div role="row" key={l.label} className="cv-stats-row">
-          <span role="rowheader" className="cv-muted">{l.label}</span>
-          <span role="cell">{l.winner}</span>
-          <span role="cell">{l.loser}</span>
-        </div>
-      ))}
-    </div>
+    <table className="cv-stats" aria-label="Point statistics">
+      <thead>
+        <tr>
+          <th scope="col">{surname(m.winner.name)}</th>
+          <th scope="col">Point statistics</th>
+          <th scope="col">{surname(m.loser.name)}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {statLines(m).map(l => (
+          <tr key={l.label}>
+            <td><Figure f={l.winner} better={l.better === 'winner'} /></td>
+            <th scope="row">{l.label}</th>
+            <td><Figure f={l.loser} better={l.better === 'loser'} /></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
-function EventLink({ m, className }: { m: MatchRowData; className?: string }) {
-  if (!m.tournament) return <span className={className}>—</span>;
-  if (!m.year) return <span className={className}>{m.tournament}</span>;
-  return (
-    <Link to={tournamentPath(m.tournament, m.year, m.tour)} onClick={stop} className={className}>
-      {m.tournament}
-    </Link>
-  );
+export interface MatchRowProps {
+  m: MatchRowData;
+  card?: boolean;
+  /** Set columns to keep across a list. */
+  columns?: number;
+  /** Replaces the event: for lists that sit under their event's own heading. */
+  heading?: ReactNode;
+  /** On Matchup: whose cells take the second tone. */
+  second?: string;
+  id?: string;
 }
 
-const PlayerLink = ({ name, strong }: { name: string; strong?: boolean }) => (
-  <Link to={playerPath(name)} onClick={stop} className={strong ? 'cv-match-winner' : undefined}>{name}</Link>
-);
-
-export function MatchRow({ m, card }: { m: MatchRowData; card: boolean }) {
+export function MatchRow({ m, card = false, columns, heading, second, id }: MatchRowProps) {
   const [open, setOpen] = useState(false);
-  const toggle = () => setOpen(o => !o);
-  const toggleButton = (
+  const time = m.time ? fmtDuration(m.time) : '';
+  const gap = upsetGap(m.winner.rank, m.loser.rank);
+  const upset = gap != null && <span className="cv-upset">upset +{gap}</span>;
+  // Nothing to open without point statistics.
+  const toggle = hasPointStats(m) && (
     <button
       type="button"
-      className="cv-match-toggle"
+      className="cv-icon-btn"
       aria-expanded={open}
-      aria-label={`Match statistics: ${m.winner.name} vs ${m.loser.name}`}
-      onClick={e => {
-        e.stopPropagation();
-        toggle();
-      }}
+      aria-label={`Match statistics: ${m.winner.name} against ${m.loser.name}, ${[m.tournament, m.year, roundName(m.round).toLowerCase()].filter(Boolean).join(' ')}`}
+      onClick={() => setOpen(o => !o)}
     >
-      {open ? '▲' : '▼'}
+      <span className="cv-chev"><Chevron /></span>
     </button>
   );
-  const wrank = fmtRankParen(m.winner.rank);
-  const lrank = fmtRankParen(m.loser.rank);
+  const sets = (
+    <SetBlock
+      winner={m.winner.name}
+      loser={m.loser.name}
+      winnerRank={m.winner.rank}
+      loserRank={m.loser.rank}
+      score={m.score}
+      columns={columns}
+      second={second}
+      ranks
+    />
+  );
+  const stats = open && <div className="cv-match-stats"><StatsPanel m={m} /></div>;
 
+  if (card) {
+    return (
+      <div className="cv-match cv-match--card" id={id}>
+        <div className="cv-match-meta">
+          <p>
+            {heading ?? <><EventLink name={m.tournament} year={m.year} tour={m.tour} /> {roundName(m.round)} · <SurfaceTag surface={m.surface} /> · {began(m.date)}</>}
+            {time && ` · ${time}`}
+            {upset && <> · {upset}</>}
+          </p>
+          {toggle}
+        </div>
+        {sets}
+        {stats}
+      </div>
+    );
+  }
   return (
-    <div className="cv-match">
-      {!card ? (
-        <div className="cv-match-desk" onClick={toggle}>
-          <span>
-            {m.result && <ResultChip result={m.result} />}
-            {!m.result && m.mark && <span title={m.mark.label} aria-label={m.mark.label} style={{ color: 'var(--acc)' }}>{m.mark.glyph}</span>}
-          </span>
-          <span className="cv-muted" style={{ whiteSpace: 'nowrap' }}>{fmtDate(m.date)}</span>
-          <EventLink m={m} className="cv-match-names" />
-          <abbr title={roundName(m.round)} className="cv-match-round">{m.round}</abbr>
-          <SurfaceTag surface={m.surface} />
-          <span className="cv-match-names">
-            <PlayerLink name={m.winner.name} strong /> {wrank && <span className="cv-match-rank">{wrank}</span>}
-            {m.upset && <> <UpsetTag /></>}
-          </span>
-          <span className="cv-match-names">
-            <PlayerLink name={m.loser.name} /> {lrank && <span className="cv-match-rank">{lrank}</span>}
-          </span>
-          <span className="cv-match-score">{m.score}</span>
-          <span className="cv-muted" style={{ textAlign: 'right' }}>{m.time ? fmtDuration(m.time) : ''}</span>
-          {toggleButton}
+    <div className="cv-match" id={id}>
+      <div className="cv-match-row">
+        <div className="cv-match-event">
+          {heading ?? (
+            <>
+              <p><EventLink name={m.tournament} year={m.year} tour={m.tour} /> {roundName(m.round)}</p>
+              <p><SurfaceTag surface={m.surface} /> · {began(m.date)}{upset && <> · {upset}</>}</p>
+            </>
+          )}
         </div>
-      ) : (
-        <div className="cv-match-card" onClick={toggle}>
-          <div className="cv-match-card-meta">
-            {m.result && <ResultChip result={m.result} />}
-            {!m.result && m.mark && <span title={m.mark.label} aria-label={m.mark.label} style={{ color: 'var(--acc)' }}>{m.mark.glyph}</span>}
-            <span style={{ whiteSpace: 'nowrap' }}>{fmtDate(m.date)}</span>
-            <EventLink m={m} className="cv-match-card-event" />
-            <span className="cv-mono">{m.round}</span>
-            <span style={{ marginLeft: 'auto' }}><SurfaceTag surface={m.surface} /></span>
-          </div>
-          <div className="cv-match-card-players">
-            <div>
-              <PlayerLink name={m.winner.name} strong />{' '}
-              {wrank && <span className="cv-match-rank" style={{ fontSize: 13 }}>{wrank}</span>}{' '}
-              <span className="cv-match-won">WON</span>
-              {m.upset && <> <UpsetTag /></>}
-            </div>
-            <div>
-              <PlayerLink name={m.loser.name} />{' '}
-              {lrank && <span className="cv-match-rank" style={{ fontSize: 13 }}>{lrank}</span>}
-            </div>
-          </div>
-          <div className="cv-match-card-foot">
-            <span className="cv-match-score">{m.score}</span>
-            {m.time ? <span className="cv-muted" style={{ fontSize: 13 }}>{fmtDuration(m.time)}</span> : null}
-            {toggleButton}
-          </div>
-        </div>
-      )}
-      {open && (
-        <div className="cv-match-stats">
-          <StatsPanel m={m} />
-        </div>
-      )}
+        {sets}
+        <span className="cv-match-time">{time}</span>
+        {toggle}
+      </div>
+      {stats}
     </div>
   );
 }
 
-/** Header row + rows, switching to cards below 1000px. */
-export default function MatchList({ matches, showHeader = true }: { matches: MatchRowData[]; showHeader?: boolean }) {
+/** Rows that share their set columns, stacked below 1000 px. */
+export default function MatchList({ matches, heading, second }: {
+  matches: MatchRowData[]; heading?: (m: MatchRowData) => ReactNode; second?: string;
+}) {
   const card = useViewportWidth() <= CARD_ROWS_MAX;
+  const columns = setColumns(matches.map(m => m.score));
   return (
-    <div>
-      {showHeader && !card && (
-        <div className="cv-match-head" aria-hidden="true">
-          <span />
-          <span>Date</span>
-          <span>Event</span>
-          <span>Rd</span>
-          <span>Surface</span>
-          <span>Winner</span>
-          <span>Loser</span>
-          <span>Score</span>
-          <span style={{ textAlign: 'right' }}>Time</span>
-          <span />
-        </div>
-      )}
-      {matches.map(m => <MatchRow key={m.key} m={m} card={card} />)}
-    </div>
+    <ol className="cv-match-list">
+      {matches.map(m => (
+        <li key={m.key}><MatchRow m={m} card={card} columns={columns} heading={heading?.(m)} second={second} /></li>
+      ))}
+    </ol>
   );
 }

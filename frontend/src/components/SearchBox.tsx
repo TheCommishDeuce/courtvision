@@ -1,17 +1,18 @@
 /**
- * Global search (DESIGN.md › Global search; brief 02-shell.md). One component,
- * three uses:
+ * Global search. One component, three uses:
  * - kind 'all': header, phone sheet and Home hero; picking navigates.
  * - kind 'players' + tour + exclude + onPick: the Matchup pair picker.
  * - kind 'tournaments': the Tournament browse screen.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { fetchSuggestions } from '../api/directory';
 import { useDebounced } from '../hooks/useDebounced';
 import type { Tour } from '../lib/filters';
 import { onSearchFill } from '../lib/searchBus';
+import { asSurface } from '../lib/surface';
+import { Arrow, Glyph, Magnifier } from './Icons';
 import { groupSuggestions, readRecent, rememberRecent, type SearchGroup, type SearchItem, type SearchKind } from './searchItems';
 
 export interface SearchBoxProps {
@@ -25,32 +26,28 @@ export interface SearchBoxProps {
   slashFocus?: boolean;
   autoFocus?: boolean;
   initialQuery?: string;
+  /** Fill `initialQuery` in without opening its results. */
+  startClosed?: boolean;
   /** Listen for fillSearch(channel, q). */
   channel?: string;
-  onEscape?: () => void;
   /** A result (or the Lab link) was opened; the phone sheet closes itself here. */
   onNavigate?: () => void;
   label?: string;
+  /** Where it stands: on the ground, in the header, in Home's field, or in the sheet. */
+  look?: 'box' | 'header' | 'hero' | 'sheet';
+  /** Shown beside the field in the sheet: its close button. */
+  trailing?: ReactNode;
 }
 
 const isTyping = (el: Element | null) => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
 
-export function MagnifierIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <line x1="10.8" y1="10.8" x2="14.5" y2="14.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 export default function SearchBox({
   kind = 'all', tour, exclude, onPick, placeholder = 'Search players, tournaments, matchups',
-  slashFocus = false, autoFocus = false, initialQuery = '', channel, onEscape, onNavigate,
-  label = 'Search players and tournaments',
+  slashFocus = false, autoFocus = false, initialQuery = '', startClosed = false, channel, onNavigate,
+  label = 'Search players and tournaments', look = 'box', trailing,
 }: SearchBoxProps) {
   const [q, setQ] = useState(initialQuery);
-  const [open, setOpen] = useState(!!initialQuery);
+  const [open, setOpen] = useState(!!initialQuery && !startClosed);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -143,32 +140,36 @@ export default function SearchBox({
         e.preventDefault();
         go(item);
       }
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && look !== 'sheet') {
+      // In the sheet, Escape belongs to the sheet.
       setOpen(false);
       e.currentTarget.blur();
-      onEscape?.();
     }
   };
 
+  // The sheet is nothing but the search, so its list never closes.
+  const showList = open || look === 'sheet';
   let index = 0;
   const optionId = (i: number) => `${listId}-o${i}`;
 
-  return (
-    <div className="cv-search">
-      <label className="cv-search-field">
-        <MagnifierIcon />
+  const field = (
+    <div className="cv-search-field">
+      <label>
+        <Magnifier />
         <span className="cv-visually-hidden">{label}</span>
         <input
           ref={inputRef}
           value={q}
           placeholder={placeholder}
           role="combobox"
-          aria-expanded={open}
+          aria-expanded={showList}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={open && flat[active] ? optionId(active) : undefined}
+          aria-activedescendant={showList && flat[active] ? optionId(active) : undefined}
+          aria-keyshortcuts={slashFocus ? '/' : undefined}
           autoComplete="off"
           spellCheck={false}
+          enterKeyHint="search"
           onChange={e => {
             setQ(e.target.value);
             setOpen(true);
@@ -178,71 +179,86 @@ export default function SearchBox({
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
         />
-        {slashFocus && !q && <kbd className="cv-kbd" aria-hidden="true">/</kbd>}
       </label>
-      {open && (
-        <div className="cv-search-list" id={listId} role="listbox" aria-label="Suggestions">
-          {groups.map(g => (
-            <div key={g.title} role="group" aria-label={g.title}>
-              <div className="cv-search-group" aria-hidden="true">{g.title}</div>
-              {g.items.map(it => {
-                const i = index++;
-                return (
-                  <a
-                    key={it.key}
-                    id={optionId(i)}
-                    href={it.href}
-                    role="option"
-                    aria-selected={i === active}
-                    className="cv-search-item"
-                    // mousedown, not click: runs before the input's blur closes the list.
-                    onMouseDown={e => {
-                      e.preventDefault();
-                      go(it);
-                    }}
-                    onMouseEnter={() => setActive(i)}
-                  >
-                    <span className={it.strong ? 'cv-search-item-label cv-search-item-label--strong' : 'cv-search-item-label'}>
-                      {it.label}
-                    </span>
-                    {it.tag && <span className="cv-tour-tag">{it.tag}</span>}
-                    {it.sub && <span className="cv-search-item-sub">{it.sub}</span>}
-                  </a>
-                );
-              })}
-            </div>
-          ))}
-          {waiting && <div className="cv-search-hint">Searching…</div>}
-          {query.isError && trimmed && <div className="cv-search-hint">Search is unavailable right now.</div>}
-          {!!trimmed && !waiting && !query.isError && !flat.length && (
-            <div className="cv-search-note">
-              No player or tournament matches “{trimmed}” —{' '}
-              <Link
-                to="/lab"
-                onMouseDown={e => e.preventDefault()}
-                onClick={() => {
-                  setOpen(false);
-                  onNavigate?.();
-                }}
-              >
-                try asking the Lab
-              </Link>
-            </div>
-          )}
-          {!trimmed && !flat.length && (
-            <div className="cv-search-hint">
-              {kind === 'players' ? 'Type a player’s name.' : kind === 'tournaments'
-                ? 'Type a tournament.'
-                : 'Type a player, a tournament, or two names for a matchup.'}
-            </div>
-          )}
-          <div className="cv-search-keys" aria-hidden="true">
-            <span>↑ ↓ move</span>
-            <span>Enter open</span>
-            <span>Esc close</span>
-          </div>
-        </div>
+      {look === 'hero' && (
+        <button
+          type="button"
+          className="cv-search-submit"
+          // mousedown, not click: the input keeps the focus, so the list stays open.
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => (flat[active] ? go(flat[active]) : focusWith(q))}
+        >
+          Search
+        </button>
       )}
+    </div>
+  );
+
+  const list = showList && (
+    <div className="cv-search-list on-ground" id={listId} role="listbox" aria-label="Suggestions">
+      {groups.map(g => (
+        <div key={g.title} role="group" aria-label={g.title}>
+          <div className="cv-search-group" aria-hidden="true">{g.title}</div>
+          {g.items.map(it => {
+            const i = index++;
+            const surface = asSurface(it.surface);
+            return (
+              <a
+                key={it.key}
+                id={optionId(i)}
+                href={it.href}
+                role="option"
+                aria-selected={i === active}
+                className="cv-search-item"
+                tabIndex={-1}
+                // mousedown, not click: runs before the input's blur closes the list.
+                onMouseDown={e => {
+                  e.preventDefault();
+                  go(it);
+                }}
+                onClick={e => e.preventDefault()}
+                onMouseEnter={() => setActive(i)}
+              >
+                <span>{surface && <Glyph surface={surface} size={13} />}</span>
+                <span><b>{it.label}</b>{it.sub && <small>{it.sub}</small>}</span>
+                <Arrow />
+              </a>
+            );
+          })}
+        </div>
+      ))}
+      {waiting && <p className="cv-search-hint">Searching…</p>}
+      {query.isError && trimmed && <p className="cv-search-hint">Search is unavailable right now.</p>}
+      {!!trimmed && !waiting && !query.isError && !flat.length && (
+        <p className="cv-search-hint">
+          No player or tournament matches “{trimmed}”. You can{' '}
+          <Link
+            to="/lab"
+            className="cv-n"
+            onMouseDown={e => e.preventDefault()}
+            onClick={() => {
+              setOpen(false);
+              onNavigate?.();
+            }}
+          >
+            try asking the Lab
+          </Link>.
+        </p>
+      )}
+      {!trimmed && !flat.length && (
+        <p className="cv-search-hint">
+          {kind === 'players' ? 'Type a player’s name.' : kind === 'tournaments'
+            ? 'Type a tournament.'
+            : 'Type a player, a tournament, or two names for a matchup.'}
+        </p>
+      )}
+    </div>
+  );
+
+  return (
+    <div className={`cv-search cv-search--${look}`} role={look === 'box' ? undefined : 'search'}>
+      {look === 'sheet' ? <div className="cv-sheet-bar on-field"><div className="cv-wrap">{field}{trailing}</div></div> : field}
+      {list}
     </div>
   );
 }
