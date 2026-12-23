@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wimbledon 2025, ATP · courtvision</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Gothic+Expanded+One&family=Special+Gothic:wdth,wght@75..100,400..700&display=swap">
+<style>
+/* courtvision, direction B "The court". One court, seen from above: every screen is a crop of it.
+   Units: a court is 78 x 36 ft. Across the page 78 units = the content width: backcourt 18 | service box 21 | service box 21 | backcourt 18. */
+:root{
+  color-scheme:light dark;
+  /* fields: court tone, surround tone, quiet text on both */
+  --house:#005f63;--house-s:#00444a;--house-q:#cfe6e7;
+  --hard:#1d5aa4;--hard-s:#0f3f7c;--hard-q:#d8e5f6;
+  --clay:#9d4014;--clay-s:#74290a;--clay-q:#f6e0d7;
+  --grass:#466c16;--grass-s:#304a0f;--grass-q:#e2ecd2;
+  --carpet:#7b345d;--carpet-s:#561f3f;--carpet-q:#f2dbe7;
+  --paint:#ffffff;
+  /* surface marks for charts and glyphs, on the ground */
+  --m-hard:#1f66bb;--m-clay:#8a3510;--m-grass:#6f962a;--m-carpet:#b56b8f;
+  /* ground */
+  --ground:#f4f6f5;--raise:#ffffff;--band:#dfe5e4;--rule:#cbd3d2;--edge:#6b7a7e;
+  --ink:#10191b;--ink-2:#48565a;--second:#74848a;
+  --act:#00646b;--on-act:#ffffff;--under:#93a5a7;--err:#b3202a;
+  /* type */
+  --fd:"Special Gothic Expanded One","Arial Black",sans-serif;
+  --ft:"Special Gothic","Helvetica Neue",Arial,sans-serif;
+  --t1:13px;--t2:15px;--t3:17px;--t4:22px;--t5:30px;--t6:42px;--t7:60px;
+  /* lines: 2 in and 4 in of paint at this scale */
+  --line:3px;--base:5px;
+  --gut:80px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --house:#00474b;--house-s:#002c30;--house-q:#bcd8d9;
+  --hard:#134780;--hard-s:#0a2a50;--hard-q:#c5d6ec;
+  --clay:#7c3210;--clay-s:#4d1c07;--clay-q:#ebcfc3;
+  --grass:#345011;--grass-s:#1e3107;--grass-q:#cfdcbc;
+  --carpet:#60274a;--carpet-s:#3d152e;--carpet-q:#e6cad9;
+  --paint:#f2f6f6;
+  --m-hard:#4b93dc;--m-clay:#b0561f;--m-grass:#86a846;--m-carpet:#d863a0;
+  --ground:#101617;--raise:#182021;--band:#273235;--rule:#2f3b3e;--edge:#7b8b90;
+  --ink:#eaf0f0;--ink-2:#a9b6b9;--second:#77878d;
+  --act:#68c5ca;--on-act:#062225;--under:#566669;--err:#ff8f8a;
+}}
+.c-house{--court:var(--house);--sur:var(--house-s);--quiet:var(--house-q);--subject:var(--act)}
+.c-hard{--court:var(--hard);--sur:var(--hard-s);--quiet:var(--hard-q)}
+.c-clay{--court:var(--clay);--sur:var(--clay-s);--quiet:var(--clay-q)}
+.c-grass{--court:var(--grass);--sur:var(--grass-s);--quiet:var(--grass-q)}
+.c-carpet{--court:var(--carpet);--sur:var(--carpet-s);--quiet:var(--carpet-q)}
+.hard{--m:var(--m-hard)}.clay{--m:var(--m-clay)}.grass{--m:var(--m-grass)}.carpet{--m:var(--m-carpet)}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:64px}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 var(--t2)/1.45 var(--ft);font-stretch:100%;overflow-wrap:break-word}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}
+h1,h2,h3{font-family:var(--fd);font-weight:400;text-wrap:balance}
+b,strong,th{font-weight:700}
+svg{display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.w{width:min(1248px,100% - 2*var(--gut));margin-inline:auto}
+.nw{white-space:nowrap}
+.q{color:var(--ink-2)}
+.t1{font-size:var(--t1)}
+.d{font-family:var(--fd);font-weight:400}
+.num{font-variant-numeric:tabular-nums}
+
+/* names are doors: ink, with a quiet painted underline */
+a{color:inherit}
+a.n{text-decoration:underline;text-decoration-color:var(--under);text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-skip-ink:none}
+a.n:hover{color:var(--act);text-decoration-color:currentColor}
+a.act{white-space:nowrap;color:var(--act);font-weight:600;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;display:inline-flex;min-height:44px;align-items:center}
+.on a.n,.on a.act{color:var(--paint);text-decoration-color:color-mix(in srgb,var(--paint) 55%,transparent)}
+.on a.n:hover,.on a.act:hover{color:var(--paint);text-decoration-color:var(--paint)}
+:focus-visible{outline:3px solid var(--act);outline-offset:3px}
+.on :focus-visible{outline-color:var(--paint)}
+
+/* ground colours for anything painted */
+.on{background:var(--court);color:var(--paint)}
+.on.sur,.sur{background:var(--sur);color:var(--paint)}
+.on .q{color:var(--quiet)}
+
+/* header: the surround */
+.hd .w{display:flex;align-items:center;gap:28px;height:64px}
+.mark{font-family:var(--fd);font-size:var(--t4);text-decoration:none;display:inline-flex;align-items:center;gap:5px;min-height:44px;letter-spacing:-.01em}
+.mark i{width:var(--line);height:30px;background:var(--paint)}
+.hs{flex:0 1 380px;min-width:0;overflow:hidden;display:flex;align-items:center;gap:10px;height:44px;border:2px solid var(--quiet);padding:0 12px;color:var(--quiet);font-size:var(--t2);background:none;font-family:inherit;text-align:left}
+.hd nav{margin-left:auto;flex:none;display:flex;gap:26px;align-items:center}
+.hd nav a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-weight:600;border-block:var(--line) solid transparent}
+.hd nav a:hover,.hd nav a[aria-current]{border-bottom-color:var(--paint)}
+.th{background:none;border:0;color:var(--quiet);font:inherit;min-height:44px;padding:0 0 0 4px;display:inline-flex;align-items:center;gap:8px}
+.hb{display:none}.mark,.th{flex:none}
+.ib{width:44px;height:44px;display:grid;place-items:center;background:none;border:0;color:inherit;padding:0}
+
+/* buttons */
+.b{height:44px;padding:0 16px;font:600 var(--t2)/1 var(--ft);border:2px solid var(--act);background:none;color:var(--act);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.b.p{background:var(--act);color:var(--on-act)}
+.on .b{border-color:var(--quiet);color:var(--paint)}
+.on .b.p{background:var(--paint);border-color:var(--paint);color:var(--sur)}
+@media (prefers-color-scheme:dark){.on .b.p,.on .seg [aria-pressed=true]{color:var(--sur)}}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:inline-flex;border:2px solid var(--quiet)}
+.seg button{height:40px;border:0;background:none;color:inherit;font:600 var(--t2)/1 var(--ft);padding:0 14px;display:inline-flex;gap:7px;align-items:center}
+.seg button+button{border-left:2px solid var(--quiet)}
+.seg [aria-pressed=true]{background:var(--paint);color:var(--sur)}
+.sel{position:relative;display:inline-flex}
+.sel select{appearance:none;height:44px;border:2px solid var(--quiet);border-radius:0;background:var(--court);color:var(--paint);font:600 var(--t2)/1 var(--ft);padding:0 34px 0 12px}
+.sel svg{position:absolute;right:11px;top:17px;pointer-events:none}
+.flt{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.flt .end{margin-left:auto}
+
+/* paint: full-bleed sidelines, trams, cells */
+.court{position:relative;overflow:hidden;overflow:clip}
+.side{height:var(--line);background:var(--paint)}
+.tram{padding:12px 0}
+.tram .w{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
+.cells{display:grid;grid-template-columns:18fr 21fr 21fr 18fr}
+.cells>*{min-width:0;padding:20px 20px 32px;border-left:var(--line) solid var(--paint)}
+.cells>*:first-child{border-left:0;padding-left:0}
+.cells>*:last-child{padding-right:0}
+
+/* sticky section strip */
+.nav{position:sticky;top:0;z-index:5}
+.nav .w{display:flex;align-items:center;gap:26px;height:52px}
+.nav .who{font-family:var(--fd);font-size:var(--t3);margin-right:auto}
+.nav a{min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-weight:600;border-block:var(--line) solid transparent}
+.nav a:hover,.nav a[aria-current]{border-bottom-color:var(--paint)}
+.nav .pick{display:none}
+
+/* sections on the ground: a baseline with its centre mark at the service line */
+.s{padding-top:64px}
+.g{display:grid;grid-template-columns:minmax(0,18fr) minmax(0,60fr);border-top:var(--line) solid var(--ink)}
+.g.full{grid-template-columns:minmax(0,1fr)}
+.g>.b0{position:relative;padding-top:28px}
+.g>.b0::before{content:"";position:absolute;left:0;top:0;width:var(--line);height:14px;background:var(--ink)}
+.g.full{position:relative}.g.full>.b0::before{display:none}.g.full::before{content:"";position:absolute;left:calc(50% - 1px);top:0;width:var(--line);height:14px;background:var(--ink)}
+.h{padding:22px 28px 0 0}
+.h h2{font-size:var(--t4);line-height:1.15}
+.h p{margin-top:8px;color:var(--ink-2)}
+.g.full .h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px}
+.g.full .h p{margin:0}
+.note{color:var(--ink-2);font-size:var(--t1);margin-top:18px}
+
+/* surface glyphs */
+.gl{display:inline-block;width:11px;height:11px;fill:var(--m,currentColor);flex:none;vertical-align:-1px}
+.on .gl{fill:currentColor}
+.sf{white-space:nowrap}
+.cup{display:inline-block;width:14px;height:14px;fill:currentColor;vertical-align:-2px;flex:none}
+
+/* set block */
+.sb{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n,5),var(--sw,30px)) auto;align-items:baseline;font-size:var(--t3);line-height:1.5;row-gap:0}
+.sb .nm{padding-right:12px;color:var(--ink-2)}
+.sb .nm.win{color:var(--ink);font-weight:700}
+.sb .rk{font-size:var(--t1);color:var(--ink-2);font-weight:400;margin-left:5px;white-space:nowrap}
+.sb .g1{text-align:center;font-variant-numeric:tabular-nums;color:var(--ink-2);position:relative}
+.sb .g1.x{color:var(--ink);font-weight:700}
+.sb .g1 sup{position:absolute;left:calc(50% + .32em);top:-.02em;font-size:var(--t1);line-height:1.1;font-weight:400}
+.sb .rt{font-size:var(--t1);color:var(--ink-2)}
+.on .sb .nm,.on .sb .g1,.on .sb .rk,.on .sb .rt{color:var(--quiet)}
+.on .sb .nm.win,.on .sb .g1.x{color:var(--paint)}
+.sc{white-space:normal}.sc span{white-space:nowrap}
+
+/* result chip */
+.chip{width:28px;height:28px;display:grid;place-items:center;font-weight:700;font-size:var(--t2);background:var(--ink);color:var(--ground)}
+.chip.l{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+
+.ft{margin-top:80px}
+.ft .w{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;min-height:76px;padding:14px 0}
+.ft a{display:inline-flex;min-height:44px;align-items:center}
+
+@media (max-width:1100px){:root{--gut:32px;--t7:48px;--t6:36px}.hd nav{gap:18px}.th span{display:none}}
+@media (max-width:759px){
+  :root{--gut:16px;--t4:20px;--t5:26px;--t6:34px;--t7:42px;--line:3px;--base:4px}
+  .hd .w{gap:4px;height:60px}.hd nav,.hs,.th{display:none}.hb{display:flex;margin-left:auto;margin-right:-10px}
+  .s{padding-top:48px}
+  .g,.g.full{grid-template-columns:minmax(0,1fr)}
+  .g>.b0{padding-top:20px}
+  .g>.b0::before{display:none}
+  .g{position:relative}.g::before{content:"";position:absolute;left:calc(50% - 1px);top:0;width:var(--line);height:14px;background:var(--ink)}
+  .h{padding:20px 0 0}
+  .cells{grid-template-columns:1fr 1fr;margin-inline:calc(-1*var(--gut))}
+  .cells>*{padding:16px 12px 22px 16px!important;border-left:0}
+  .cells>*:nth-child(even){border-left:var(--line) solid var(--paint)}
+  .cells>*:nth-child(n+3){border-top:var(--base) solid var(--paint)}
+  .nav .w{gap:8px;height:60px}
+  .nav a,.nav .who{display:none}.nav .pick{display:inline-flex;flex:1;justify-content:space-between}
+  .flt .big{display:none}
+}
+@media (min-width:760px){.flt .small{display:none}}
+/* solid "subject" colour on the ground (champion's column of the draw map) */
+:root{--path:var(--ink);--on-path:var(--ground)}
+.c-hard{--path:var(--hard);--on-path:var(--paint)}.c-clay{--path:var(--clay);--on-path:var(--paint)}.c-grass{--path:var(--grass);--on-path:var(--paint)}.c-carpet{--path:var(--carpet);--on-path:var(--paint)}
+@media (prefers-color-scheme:dark){.c-hard{--path:#2c6fb8}.c-clay{--path:#a04c18}.c-grass{--path:#51791d}.c-carpet{--path:#a5477a}}
+.wn span{display:none}.ph{display:none}.ft .end{margin-left:auto}
+@media(max-width:759px){.dk{display:none}.ph{display:inline}.ft .end{margin-left:0}a.n{padding-block:6px}.sb{line-height:1.8}.sb:not(.hero) .g1 sup{top:.24em}}
+@media(max-width:350px){.sb:not(.hero){--sw:21px!important;font-size:var(--t2)!important}.sb .nm{padding-right:4px}}
+@media(max-width:900px) and (min-width:760px){.hs{width:44px;flex:none;padding:0 11px}.hs span{display:none}}
+
+/* tournament */
+.tp{display:flex;align-items:center;gap:16px;padding-top:18px}.tp>a{margin-right:auto;min-height:44px;display:inline-flex;align-items:center}.yr{display:flex;align-items:center}
+h1{font-size:104px;line-height:.95;letter-spacing:-.025em;margin:14px 0 16px -4px}.meta{font-size:var(--t3);padding-bottom:28px}
+.fin{display:grid;grid-template-columns:18fr 60fr}.fl0{padding:24px 0 24px}.fl0 h2{font-size:var(--t5);line-height:1.1;margin-bottom:8px}.hero .wn{font:600 var(--t2)/1 var(--ft);margin-left:10px;align-self:center}.hero .wn span{display:inline;margin-left:6px}
+.fr{border-left:var(--line) solid var(--paint);position:relative}.fr::before{content:"";position:absolute;left:0;width:100vw;top:calc(50% - 1px);height:var(--line);background:var(--paint)}
+.sb.hero{grid-template-columns:minmax(0,1fr) repeat(var(--n),96px) auto;font-family:var(--fd);font-size:var(--t5);line-height:1.1;align-items:center}.hero .nm{padding:0 16px 0 24px;height:104px;display:flex;flex-wrap:wrap;align-content:center;align-items:baseline;gap:0 8px;font-weight:400!important}.hero .rk{font-family:var(--ft);font-size:var(--t3);margin:0}.hero .g1{font-size:var(--t7);line-height:1;font-weight:400!important}.hero .g1 sup{font-family:var(--ft);font-size:var(--t4)}.hero a.n{text-decoration-thickness:3px;text-underline-offset:6px}
+.tram .end{margin-left:auto}.qy{display:inline-flex;gap:10px;align-items:center;min-height:44px;font-weight:600}.qy input{appearance:none;width:22px;height:22px;border:2px solid var(--paint);margin:0}.qy input:checked{background:var(--paint);box-shadow:inset 0 0 0 4px var(--court)}
+.dm{display:grid;gap:3px}.dr{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:stretch;border:0;background:none;padding:0;color:inherit;font:400 var(--t2)/1.2 var(--ft);text-align:left;height:44px;width:100%}.rl{align-self:center;color:var(--ink-2)}.rl b{font-weight:inherit}.dr[aria-pressed=true] .rl{color:var(--ink);font-weight:700;border-left:var(--base) solid var(--act);padding-left:9px;align-self:stretch;display:flex;align-items:center}.dr:hover .rl{color:var(--act)}
+.rc{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px}.rc i{background:var(--band);font-style:normal;display:grid;grid-auto-flow:column;align-items:center;justify-content:center;gap:5px;white-space:nowrap;overflow:hidden;position:relative}.rc .ch{background:var(--path);color:var(--on-path)}.rc .up::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--ink)}
+.r0 b{font-size:var(--t3)}.r0 .rc span{font-size:var(--t3)}.r3 .rc{font-weight:600}.r4 .rc{font-size:var(--t1);font-stretch:75%;font-weight:600}
+.ukey{display:inline-block;width:14px;height:6px;background:var(--ink);vertical-align:3px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px}.two h3{font-size:var(--t3)}
+.ups li{padding:18px 0;border-bottom:1px solid var(--rule)}.ups li:last-child,.lg li:last-child{border:0}.rr{font-size:var(--t5);line-height:1.1;display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.rr i,.rr em{font:400 var(--t2)/1 var(--ft);color:var(--ink-2)}.rr em{margin-left:auto}.ups p+p{margin-top:2px}
+.lg li{padding:18px 0 14px;border-bottom:1px solid var(--rule)}.lt{display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:baseline;margin-bottom:6px}.lt b{font-size:var(--t5);line-height:1.1}.lt i{grid-column:1/3;height:6px;background:var(--ink);margin-top:7px}
+.rl0{margin-top:-14px}.rl0 li{display:grid;grid-template-columns:minmax(0,1fr) 48px 44px;gap:0 18px;align-items:center;padding:14px 0;border-bottom:1px solid var(--rule)}.rl0 li:last-child{border:0}.rl0 .sb{--sw:40px;font-size:var(--t4);line-height:1.4}.tm{text-align:right;color:var(--ink-2)}.step{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+@media(max-width:1100px){.r4 .rc i{font-size:0}.hero .wn{margin:6px 0 0}h1{font-size:76px}.sb.hero{grid-template-columns:minmax(0,1fr) repeat(var(--n),64px) auto}}
+@media(max-width:759px){.tp{padding-top:10px;gap:4px}.tp>a{font-size:0;min-width:44px}.tp>a::before{content:"All";font-size:var(--t2)}.tp .seg button{padding:0 11px}h1{font-size:54px;margin:12px 0 12px -2px}.meta{font-size:var(--t2);padding-bottom:18px}
+.fin{display:block}.fl0{display:flex;gap:14px;align-items:baseline;padding:12px 0 8px}.fl0 h2{font-size:var(--t4);margin:0}.hero .wn{margin:4px 0 0}.fr{border:0;margin-inline:-16px;padding-inline:16px}.fr::before{left:0}
+.sb.hero{grid-template-columns:minmax(0,1fr) repeat(var(--n),32px) auto;font-size:var(--t4)}.hero .nm{padding:0 8px 0 0;height:78px;gap:0 6px}.hero .rk{font-size:var(--t2)}.hero .g1{font-size:var(--t5)}.hero .g1 sup{font-size:var(--t2)}
+.tram .end{margin:0;width:100%}.tram .end .b{flex:1;justify-content:center}
+.dr{grid-template-columns:44px minmax(0,1fr);font-size:var(--t1)}.dr[aria-pressed=true] .rl{padding-left:4px;border-left-width:4px}.rc{gap:2px}.r5 .rc,.r6 .rc{gap:1px}.r2 .rc i span,.r3 .rc i,.r4 .rc i{font-size:0}.r2 b{font-size:var(--t1);font-stretch:75%}.r1 .rc{font-stretch:75%}
+.two{grid-template-columns:1fr;gap:36px}.rl0 li{grid-template-columns:minmax(0,1fr) auto;gap:0}.rl0 .sb{grid-column:1/3;--sw:26px;font-size:var(--t3)}.rl0 .tm{grid-column:1;grid-row:2;text-align:left}.rl0 .ib{grid-column:2;grid-row:2}.lg .sb{--sw:26px}}
+@media(max-width:350px){h1{font-size:42px}.sb.hero{grid-template-columns:minmax(0,1fr) repeat(var(--n),26px) auto}.tp{flex-wrap:wrap}.yr{order:3;margin-left:auto}}
+</style><style id="combined">
+/* lawn green: greener and brighter than the court study's olive */
+:root{--second:#677880;--under:#7d9092;--grass:#2f6f2a;--grass-s:#1f4d1c;--grass-q:#dcecd6;--m-grass:#5f9a35}
+@media (prefers-color-scheme:dark){:root{--second:#77878d;--under:#617377;--grass:#24531f;--grass-s:#15330f;--grass-q:#cadfc4;--m-grass:#7aac50}.c-grass{--path:#37782f}}
+/* set cells: solid = set won */
+.sb{--sw:32px;row-gap:3px;line-height:1.5}
+.sb .g1{margin-inline:1.5px;align-self:stretch;display:grid;place-items:center;min-height:26px}
+.sb .g1.x{background:var(--ink);color:var(--ground)}
+.sb .g1.x.pb{background:var(--second);color:#fff}
+@media (prefers-color-scheme:dark){.sb .g1.x.pb{color:#0b1213}}
+.on .sb .g1.x{background:var(--paint);color:var(--court)}
+.sb.hero{row-gap:0}
+.sb.hero .g1{margin:12px 4px;min-height:76px;line-height:1}
+.sb.hero .g1:not(.x):not(.rt):not(:empty){box-shadow:inset 0 0 0 2px var(--quiet)}
+@media(max-width:759px){.sb:not(.hero){--sw:27px!important}.sb.hero .g1{margin:10px 2px;min-height:44px}}
+@media(max-width:350px){.sb:not(.hero){--sw:21px!important}.sb .g1{margin-inline:1px}}
+/* raised tiebreak number stays inside its own cell */
+.sb{--sw:34px}.sb .g1 sup{position:static;display:inline;vertical-align:super;font-size:11px;line-height:0;margin-left:1px}
+.sb .g1:has(sup){display:block;text-align:center;line-height:26px}
+.sb.card .g1:has(sup){line-height:33px}
+/* every block names its subject, scope and source */
+.w.g{position:relative}.w.g[data-scope]::after{content:attr(data-scope);position:absolute;right:0;top:-26px;font-size:var(--t1);color:var(--ink-2);white-space:nowrap}
+/* home: the newest final opens the page */
+.split{display:grid;grid-template-columns:minmax(0,1fr) 448px;gap:0 56px;align-items:center}.split .tile{border:3px solid var(--paint);padding:18px 24px 20px}.split .tile .kick{font-weight:600}
+.split .tile h2{font-size:var(--t5);line-height:1.15;margin:6px 0 2px}.split .tile .sb{margin-top:16px}
+/* the draw hangs from the final above it */
+.dm .r0{display:none}
+@media(max-width:1100px){.split{grid-template-columns:minmax(0,1fr)}.split .tile{margin:18px 0 14px}}
+@media(max-width:759px){.sb:not(.hero){--sw:28px!important}.sb .g1:has(sup){line-height:30px}.split .tile{padding:12px 14px 14px}.split .tile .sb{margin-top:8px}.sb.hero .g1{font-size:21px}}
+@media(max-width:350px){.sb:not(.hero){--sw:22px!important}.sb .g1 sup{font-size:10px;margin-left:0}}
+</style></head>
+<body class="c-grass">
+<header class="hd on sur"><div class="w"><a class="mark" href="home.html" aria-label="courtvision, home">court<i></i>vision</a><button class="hs" type="button"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.400" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5.800"/><path d="M12 12l5 5"/></svg><span class="nw">Search players, tournaments, matchups</span></button><nav aria-label="Main"><a href="#matchup">Matchup</a><a href="#tournaments" aria-current=page>Tournaments</a><a href="#records">Records</a><a href="#lab">Lab</a></nav>
+<button class="th" type="button" aria-label="Theme: auto. Change theme"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="1.200" y="1.200" width="15.600" height="15.600" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M9 1h8v16H9z" fill="currentColor"/></svg><span>Auto</span></button>
+<div class="hb"><button class="ib" type="button" aria-label="Search"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.400" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5.800"/><path d="M12 12l5 5"/></svg></button><button class="ib" type="button" aria-label="Menu"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 0h22v3H0zM0 11h22v3H0z" fill="currentColor"/></svg></button></div></div></header><main><section class="court on"><div class="w"><div class="tp"><a class="n" href="#all">All tournaments</a><div class="seg" role="group" aria-label="Tour"><button aria-pressed="true">ATP</button><button aria-pressed="false">WTA</button></div><div class="yr"><button class="ib" type="button" aria-label="2024"><svg width="9" height="13" viewBox="0 0 9 13" fill="none" stroke="currentColor" stroke-width="2.200"><path d="M7.500 1L2 6.500 7.500 12"/></svg></button><span class="sel"><select aria-label="Year"><option>2025</option></select><svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></span><button class="ib" type="button" aria-label="2026"><svg width="9" height="13" viewBox="0 0 9 13" fill="none" stroke="currentColor" stroke-width="2.200"><path d="M1.500 1L7 6.500 1.500 12"/></svg></button></div></div>
+<h1>Wimbledon 2025</h1><p class="meta">Grand Slam · <span class="sf"><svg class="gl grass" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 0L11 11H0z"/></svg> Grass</span> · began 30 Jun 2025 · <span class="nw">127 main-draw matches</span></p></div>
+<div class="side"></div><div class="w fin"><div class="fl0"><h2>Final</h2><p class="q">3:04</p></div><div class="fr"><div class="sb hero" style="--n:4"><span class="sr">Jannik Sinner d. Carlos Alcaraz 4-6 6-4 6-4 6-4</span><div class="nm win"><a class="n" href="#jannik-sinner">Jannik Sinner</a><span class="rk">(1)</span> <span class="wn"><svg class="cup" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 0h8v1.5h3V4c0 2-1.4 3.2-3.2 3.4C10.200 8.600 9.200 9.400 8 9.600V12h2.500v2h-7v-2H6V9.600C4.800 9.400 3.800 8.600 3.200 7.400 1.400 7.200 0 6 0 4V1.500h3zM3 3H1.400v1c0 .9.6 1.600 1.600 1.800zm8 0v2.800c1-.2 1.600-.9 1.600-1.800V3z"/></svg><span>Champion</span></span></div><div class="g1" aria-hidden="true">4</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">6</div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a><span class="rk">(2)</span></div><div class="g1 x" aria-hidden="true">6</div><div class="g1" aria-hidden="true">4</div><div class="g1" aria-hidden="true">4</div><div class="g1" aria-hidden="true">4</div><div class="rt" aria-hidden="true"></div></div></div></div>
+<div class="side"></div><div class="tram"><div class="w"><label class="qy"><input type="checkbox">Show qualifying (112 matches)</label><div class="acts end"><button class="b" type="button">Copy link</button><button class="b" type="button">Copy citation</button></div></div></div></section>
+<nav class="nav on sur" aria-label="On this page"><div class="w"><span class="who">Wimbledon 2025</span><a href="#draw" aria-current=true>Draw</a><a href="#stories">Storylines</a><a href="#rounds">Round by round</a><a href="#leaders">Stat leaders</a><button class="b pick" type="button">On this page <svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></button></div></nav>
+<section class="s" id="draw"><div data-scope="Wimbledon 2025 · ATP main draw · courtvision" class="w g full"><div class="h"><h2>The draw</h2><p>Who came through whose section?</p></div><div class="b0"><div class="dm"><button class="dr r0" type="button" aria-pressed="false" aria-label="Final: show 1 match"><span class="rl"><b class="dk">Final</b><b class="ph">F</b></span><span class="rc" style="--n:1"><i class="ch" title="F: Jannik Sinner (1) d. Carlos Alcaraz (2) 4-6 6-4 6-4 6-4"><b>Sinner</b><span> d. Alcaraz</span></i></span></button><button class="dr r1" type="button" aria-pressed="false" aria-label="Semifinals: show 2 matches"><span class="rl"><b class="dk">Semifinals</b><b class="ph">SF</b></span><span class="rc" style="--n:2"><i class="ch" title="SF: Jannik Sinner (1) d. Novak Djokovic (6) 6-3 6-3 6-4"><b>Sinner</b><span> d. Djokovic</span></i><i class="" title="SF: Carlos Alcaraz (2) d. Taylor Fritz (5) 6-4 5-7 6-3 7-6(6)"><b>Alcaraz</b><span> d. Fritz</span></i></span></button><button class="dr r2" type="button" aria-pressed="true" aria-label="Quarterfinals: show 4 matches"><span class="rl"><b class="dk">Quarterfinals</b><b class="ph">QF</b></span><span class="rc" style="--n:4"><i class="ch" title="QF: Jannik Sinner (1) d. Ben Shelton (10) 7-6(2) 6-4 6-4"><b>Sinner</b><span> d. Shelton</span></i><i class="" title="QF: Novak Djokovic (6) d. Flavio Cobolli (24) 6-7(6) 6-2 7-5 6-4"><b>Djokovic</b><span> d. Cobolli</span></i><i class="" title="QF: Carlos Alcaraz (2) d. Cameron Norrie (61) 6-2 6-3 6-3"><b>Alcaraz</b><span> d. Norrie</span></i><i class="" title="QF: Taylor Fritz (5) d. Karen Khachanov (20) 6-3 6-4 1-6 7-6(4)"><b>Fritz</b><span> d. Khachanov</span></i></span></button><button class="dr r3" type="button" aria-pressed="false" aria-label="R16: show 8 matches"><span class="rl"><b class="dk">R16</b><b class="ph">R16</b></span><span class="rc" style="--n:8"><i class="ch" title="R16: Jannik Sinner (1) d. Grigor Dimitrov (21) 3-6 5-7 2-2 RET">Sinner</i><i class="" title="R16: Ben Shelton (10) d. Lorenzo Sonego (47) 3-6 6-1 7-6(1) 7-5">Shelton</i><i class="" title="R16: Novak Djokovic (6) d. Alex De Minaur (11) 1-6 6-4 6-4 6-4">Djokovic</i><i class="" title="R16: Flavio Cobolli (24) d. Marin Cilic (83) 6-4 6-4 6-7(4) 7-6(3)">Cobolli</i><i class="" title="R16: Carlos Alcaraz (2) d. Andrey Rublev (14) 6-7(5) 6-3 6-4 6-4">Alcaraz</i><i class="" title="R16: Cameron Norrie (61) d. Nicolas Jarry (143) 6-3 7-6(4) 6-7(7) 6-7(5) 6-3">Norrie</i><i class="" title="R16: Taylor Fritz (5) d. Jordan Thompson (44) 6-1 3-0 RET">Fritz</i><i class="" title="R16: Karen Khachanov (20) d. Kamil Majchrzak (109) 6-4 6-2 6-3">Khachanov</i></span></button><button class="dr r4" type="button" aria-pressed="false" aria-label="R32: show 16 matches"><span class="rl"><b class="dk">R32</b><b class="ph">R32</b></span><span class="rc" style="--n:16"><i class="ch" title="R32: Jannik Sinner (1) d. Pedro Martinez (52) 6-1 6-3 6-1">Sinner</i><i class="" title="R32: Grigor Dimitrov (21) d. Sebastian Ofner (165) 6-3 6-4 7-6(0)">Dimitrov</i><i class="" title="R32: Ben Shelton (10) d. Marton Fucsovics (105) 6-3 7-6(4) 6-2">Shelton</i><i class="" title="R32: Lorenzo Sonego (47) d. Brandon Nakashima (34) 6-7(5) 7-6(8) 7-6(2) 3-6 7-6(3)">Sonego</i><i class="" title="R32: Novak Djokovic (6) d. Miomir Kecmanovic (49) 6-3 6-0 6-4">Djokovic</i><i class="" title="R32: Alex De Minaur (11) d. August Holmgren (192) 6-4 7-6(5) 6-3">De Minaur</i><i class="" title="R32: Flavio Cobolli (24) d. Jakub Mensik (17) 6-2 6-4 6-2">Cobolli</i><i class="" title="R32: Marin Cilic (83) d. Jaume Munar (55) 6-3 3-6 6-2 6-4">Cilic</i><i class="" title="R32: Carlos Alcaraz (2) d. Jan Lennard Struff (125) 6-1 3-6 6-3 6-4">Alcaraz</i><i class="" title="R32: Andrey Rublev (14) d. Adrian Mannarino (123) 7-5 6-2 6-3">Rublev</i><i class="" title="R32: Cameron Norrie (61) d. Mattia Bellucci (73) 7-6(5) 6-4 6-3">Norrie</i><i class="up" title="R32: Nicolas Jarry (143) d. Joao Fonseca (54) 6-3 6-4 3-6 7-6(4)">Jarry</i><i class="" title="R32: Taylor Fritz (5) d. Alejandro Davidovich Fokina (27) 6-4 6-3 6-7(5) 6-1">Fritz</i><i class="" title="R32: Jordan Thompson (44) d. Luciano Darderi (59) 6-4 6-4 3-6 6-3">Thompson</i><i class="" title="R32: Karen Khachanov (20) d. Nuno Borges (37) 7-6(6) 4-6 4-6 6-3 7-6(8)">Khachanov</i><i class="" title="R32: Kamil Majchrzak (109) d. Arthur Rinderknech (72) 6-3 7-6(4) 7-6(6)">Majchrzak</i></span></button><button class="dr r5" type="button" aria-pressed="false" aria-label="R64: show 32 matches"><span class="rl"><b class="dk">R64</b><b class="ph">R64</b></span><span class="rc" style="--n:32"><i class="ch" title="R64: Jannik Sinner (1) d. Aleksandar Vukic (93) 6-1 6-1 6-3"></i><i class="" title="R64: Pedro Martinez (52) d. Mariano Navone (91) 7-5 7-5 7-6(6)"></i><i class="" title="R64: Grigor Dimitrov (21) d. Corentin Moutet (69) 7-5 4-6 7-5 7-5"></i><i class="up" title="R64: Sebastian Ofner (165) d. Tommy Paul (13) 1-6 7-5 6-4 7-5"></i><i class="" title="R64: Ben Shelton (10) d. Rinky Hijikata (87) 6-2 7-5 6-4"></i><i class="up" title="R64: Marton Fucsovics (105) d. Gael Monfils (48) 6-4 1-6 4-6 7-6(5) 6-4"></i><i class="" title="R64: Lorenzo Sonego (47) d. Nikoloz Basilashvili (126) 6-1 6-3 6-7(3) 7-6(4)"></i><i class="" title="R64: Brandon Nakashima (34) d. Reilly Opelka (70) 7-5 6-2 6-7(6) 6-3"></i><i class="" title="R64: Novak Djokovic (6) d. Daniel Evans (154) 6-3 6-2 6-0"></i><i class="" title="R64: Miomir Kecmanovic (49) d. Jesper De Jong (106) 1-6 6-3 6-2 6-4"></i><i class="" title="R64: Alex De Minaur (11) d. Arthur Cazaux (115) 4-6 6-2 6-4 6-0"></i><i class="up" title="R64: August Holmgren (192) d. Tomas Machac (23) 7-6(5) 6-7(8) 6-7(5) 7-5 7-6(5)"></i><i class="" title="R64: Flavio Cobolli (24) d. Jack Pinnington Jones (281) 6-1 7-6(6) 6-2"></i><i class="" title="R64: Jakub Mensik (17) d. Marcos Giron (45) 6-4 3-6 6-4 7-6(4)"></i><i class="up" title="R64: Marin Cilic (83) d. Jack Draper (4) 6-4 6-3 1-6 6-4"></i><i class="" title="R64: Jaume Munar (55) d. Fabian Marozsan (58) 6-2 6-3 7-6(9)"></i><i class="" title="R64: Carlos Alcaraz (2) d. Oliver Tarvet (733) 6-1 6-4 6-4"></i><i class="up" title="R64: Jan Lennard Struff (125) d. Felix Auger Aliassime (28) 3-6 7-6(9) 6-3 6-4"></i><i class="" title="R64: Andrey Rublev (14) d. Lloyd Harris (320) 6-7(1) 6-4 7-6(5) 6-3"></i><i class="" title="R64: Adrian Mannarino (123) d. Valentin Royer (113) 6-4 6-4 5-7 7-6(1)"></i><i class="up" title="R64: Cameron Norrie (61) d. Frances Tiafoe (12) 4-6 6-4 6-3 7-5"></i><i class="up" title="R64: Mattia Bellucci (73) d. Jiri Lehecka (25) 7-6(4) 6-1 7-5"></i><i class="up" title="R64: Nicolas Jarry (143) d. Learner Tien (62) 6-2 6-2 6-3"></i><i class="" title="R64: Joao Fonseca (54) d. Jenson Brooksby (101) 6-4 5-7 6-2 6-4"></i><i class="" title="R64: Taylor Fritz (5) d. Gabriel Diallo (40) 3-6 6-3 7-6(0) 4-6 6-3"></i><i class="" title="R64: Alejandro Davidovich Fokina (27) d. Botic Van De Zandschulp (92) 6-1 4-6 6-3 7-6(5)"></i><i class="" title="R64: Jordan Thompson (44) d. Benjamin Bonzi (64) 7-5 6-7(2) 4-6 6-2 6-4"></i><i class="" title="R64: Luciano Darderi (59) d. Arthur Fery (461) 6-4 6-3 6-3"></i><i class="" title="R64: Karen Khachanov (20) d. Shintaro Mochizuki (144) 1-6 7-6(7) 4-6 6-3 6-4"></i><i class="" title="R64: Nuno Borges (37) d. Billy Harris (151) 6-3 6-4 7-6(7)"></i><i class="" title="R64: Kamil Majchrzak (109) d. Ethan Quinn (89) 6-1 6-4 6-3"></i><i class="" title="R64: Arthur Rinderknech (72) d. Cristian Garin (110) 3-6 6-3 7-6(3) 4-6 6-3"></i></span></button><button class="dr r6" type="button" aria-pressed="false" aria-label="R128: show 64 matches"><span class="rl"><b class="dk">R128</b><b class="ph">R128</b></span><span class="rc" style="--n:64"><i class="ch" title="R128: Jannik Sinner (1) d. Luca Nardi (95) 6-4 6-3 6-0"></i><i class="" title="R128: Aleksandar Vukic (93) d. Chun Hsin Tseng (96) 6-3 6-4 4-6 7-6(5)"></i><i class="" title="R128: Pedro Martinez (52) d. George Loffhagen (293) 2-6 6-2 6-4 6-2"></i><i class="up" title="R128: Mariano Navone (91) d. Denis Shapovalov (30) 3-6 6-4 6-1 6-4"></i><i class="" title="R128: Grigor Dimitrov (21) d. Yoshihito Nishioka (82) 6-2 6-3 6-4"></i><i class="" title="R128: Corentin Moutet (69) d. Francisco Comesana (65) 6-4 6-4 6-2"></i><i class="up" title="R128: Sebastian Ofner (165) d. Hamad Medjedovic (68) 7-6(8) 3-1 RET"></i><i class="" title="R128: Tommy Paul (13) d. Johannus Monday (224) 6-4 6-4 6-2"></i><i class="" title="R128: Ben Shelton (10) d. Alex Bolt (179) 6-4 7-6(1) 7-6(4)"></i><i class="" title="R128: Rinky Hijikata (87) d. David Goffin (63) 6-3 6-1 6-1"></i><i class="" title="R128: Marton Fucsovics (105) d. Aleksandar Kovacevic (76) 6-3 6-7(5) 6-1 5-7 6-4"></i><i class="up" title="R128: Gael Monfils (48) d. Ugo Humbert (18) 6-4 3-6 6-7(5) 7-5 6-2"></i><i class="" title="R128: Lorenzo Sonego (47) d. Jaime Faria (116) 6-3 6-4 6-2"></i><i class="up" title="R128: Nikoloz Basilashvili (126) d. Lorenzo Musetti (7) 6-2 4-6 7-5 6-1"></i><i class="" title="R128: Brandon Nakashima (34) d. Bu Yunchaokete (71) 6-4 4-6 7-6(1) 6-4"></i><i class="" title="R128: Reilly Opelka (70) d. Alexander Shevchenko (98) 6-3 7-5 7-6(4)"></i><i class="" title="R128: Novak Djokovic (6) d. Alexandre Muller (41) 6-1 6-7(7) 6-2 6-2"></i><i class="" title="R128: Daniel Evans (154) d. Jay Clarke (196) 6-1 7-5 6-2"></i><i class="" title="R128: Miomir Kecmanovic (49) d. Alex Michelsen (32) 6-2 3-6 6-3 3-6 7-6(6)"></i><i class="" title="R128: Jesper De Jong (106) d. Christopher Eubanks (130) 6-3 6-7(5) 6-7(7) 6-3 7-6(3)"></i><i class="" title="R128: Alex De Minaur (11) d. Roberto Carballes Baena (74) 6-2 6-2 7-6(2)"></i><i class="" title="R128: Arthur Cazaux (115) d. Adam Walton (90) 6-3 7-6(6) 4-6 6-7(5) 6-1"></i><i class="up" title="R128: August Holmgren (192) d. Quentin Halys (46) 7-6(4) 6-3 6-4"></i><i class="" title="R128: Tomas Machac (23) d. Damir Dzumhur (67) 6-3 6-2 6-4"></i><i class="" title="R128: Flavio Cobolli (24) d. Beibit Zhukayev (247) 6-3 7-6(7) 6-1"></i><i class="up" title="R128: Jack Pinnington Jones (281) d. Tomas Martin Etcheverry (53) 7-6(4) 6-3 7-5"></i><i class="" title="R128: Jakub Mensik (17) d. Hugo Gaston (86) 6-1 4-6 6-2 6-2"></i><i class="" title="R128: Marcos Giron (45) d. Camilo Ugo Carabelli (56) 7-6(6) 7-6(4) 6-3"></i><i class="" title="R128: Marin Cilic (83) d. Raphael Collignon (85) 6-3 6-4 6-3"></i><i class="" title="R128: Jack Draper (4) d. Sebastian Baez (38) 6-2 6-2 2-1 RET"></i><i class="" title="R128: Jaume Munar (55) d. Alexander Bublik (31) 6-4 3-6 4-6 7-6(5) 6-2"></i><i class="" title="R128: Fabian Marozsan (58) d. James Mccabe (181) 6-1 6-4 6-3"></i><i class="" title="R128: Carlos Alcaraz (2) d. Fabio Fognini (138) 7-5 6-7(5) 7-5 2-6 6-1"></i><i class="" title="R128: Oliver Tarvet (733) d. Leandro Riedi (503) 6-4 6-4 6-4"></i><i class="" title="R128: Jan Lennard Struff (125) d. Filip Misolic (111) 6-2 5-7 6-3 6-3"></i><i class="" title="R128: Felix Auger Aliassime (28) d. James Duckworth (103) 6-2 3-6 6-7(2) 6-4 6-4"></i><i class="" title="R128: Andrey Rublev (14) d. Laslo Djere (60) 6-0 7-6(5) 6-7(9) 7-6(6)"></i><i class="up" title="R128: Lloyd Harris (320) d. Zizou Bergs (50) 7-6(7) 7-6(2) 6-7(5) 6-2"></i><i class="" title="R128: Adrian Mannarino (123) d. Christopher Oconnell (77) 6-2 6-4 6-3"></i><i class="up" title="R128: Valentin Royer (113) d. Stefanos Tsitsipas (26) 6-3 6-2 RET"></i><i class="" title="R128: Cameron Norrie (61) d. Roberto Bautista Agut (42) 6-3 3-6 6-4 7-6(3)"></i><i class="" title="R128: Frances Tiafoe (12) d. Elmer Moller (117) 6-3 6-4 6-2"></i><i class="" title="R128: Mattia Bellucci (73) d. Oliver Crawford (248) 6-7(2) 6-3 6-4 6-4"></i><i class="" title="R128: Jiri Lehecka (25) d. Hugo Dellien (79) 4-6 6-2 6-2 7-6(0)"></i><i class="up" title="R128: Nicolas Jarry (143) d. Holger Rune (8) 4-6 4-6 7-5 6-3 6-4"></i><i class="" title="R128: Learner Tien (62) d. Nishesh Basavareddy (100) 7-6(5) 6-3 6-2"></i><i class="" title="R128: Joao Fonseca (54) d. Jacob Fearnley (51) 6-4 6-1 7-6(5)"></i><i class="up" title="R128: Jenson Brooksby (101) d. Tallon Griekspoor (29) 6-2 7-5 6-3"></i><i class="" title="R128: Taylor Fritz (5) d. Giovanni Mpetshi Perricard (36) 6-7(6) 6-7(8) 6-4 7-6(6) 6-4"></i><i class="" title="R128: Gabriel Diallo (40) d. Daniel Altmaier (57) 6-1 6-2 6-4"></i><i class="" title="R128: Alejandro Davidovich Fokina (27) d. Brandon Holt (99) 6-2 6-4 7-5"></i><i class="up" title="R128: Botic Van De Zandschulp (92) d. Matteo Arnaldi (43) 7-6(4) 7-6(5) 6-4"></i><i class="" title="R128: Jordan Thompson (44) d. Vit Kopriva (78) 3-6 4-6 6-3 7-6(1) 6-1"></i><i class="up" title="R128: Benjamin Bonzi (64) d. Daniil Medvedev (9) 7-6(2) 3-6 7-6(3) 6-2"></i><i class="" title="R128: Luciano Darderi (59) d. Roman Safiullin (75) 7-6(3) 1-6 6-7(2) 6-3 6-1"></i><i class="up" title="R128: Arthur Fery (461) d. Alexei Popyrin (22) 6-4 6-1 4-6 6-4"></i><i class="" title="R128: Karen Khachanov (20) d. Mackenzie Mcdonald (88) 7-5 6-4 6-4"></i><i class="" title="R128: Shintaro Mochizuki (144) d. Giulio Zeppieri (351) 2-6 3-6 6-3 7-6(6) 7-5"></i><i class="" title="R128: Nuno Borges (37) d. Francisco Cerundolo (19) 4-6 6-3 7-6(5) 6-0"></i><i class="" title="R128: Billy Harris (151) d. Dusan Lajovic (118) 6-3 6-2 6-4"></i><i class="up" title="R128: Kamil Majchrzak (109) d. Matteo Berrettini (35) 4-6 6-2 6-4 5-7 6-3"></i><i class="" title="R128: Ethan Quinn (89) d. Henry Searle (421) 4-6 6-2 7-6(11) 6-2"></i><i class="up" title="R128: Arthur Rinderknech (72) d. Alexander Zverev (3) 7-6(3) 6-7(8) 6-3 6-7(5) 6-4"></i><i class="" title="R128: Cristian Garin (110) d. Chris Rodesch (163) 7-6(8) 6-4 6-4"></i></span></button></div><p class="note">Each cell is a match, named by its winner and arranged by path to the final, not by official draw position. Solid = Sinner’s path. <i class="ukey"></i> = upset: the winner’s rank was at least double the loser’s, and 20 or more places lower. Choose a round to list its matches below.</p></div></div></section>
+<section class="s" id="stories"><div data-scope="Wimbledon 2025 · ATP main draw · courtvision" class="w g full mid"><div class="h"><h2>Storylines</h2><p>What was surprising, and what took longest?</p></div><div class="b0"><div class="two"><div><h3>Biggest upsets</h3><p class="q">By rank gap, main draw</p><ol class="ups"><li><p class="rr d"><span>461</span><i>beat</i><span>22</span><em>upset +439</em></p><p><a class="n" href="#arthur-fery">Arthur Fery</a> d. <a class="n" href="#alexei-popyrin">Alexei Popyrin</a></p><p class="q">R128 · <span class="sc num"><span>6-4</span> <span>6-1</span> <span>4-6</span> <span>6-4</span></span></p></li><li><p class="rr d"><span>320</span><i>beat</i><span>50</span><em>upset +270</em></p><p><a class="n" href="#lloyd-harris">Lloyd Harris</a> d. <a class="n" href="#zizou-bergs">Zizou Bergs</a></p><p class="q">R128 · <span class="sc num"><span>7-6(7)</span> <span>7-6(2)</span> <span>6-7(5)</span> <span>6-2</span></span></p></li><li><p class="rr d"><span>281</span><i>beat</i><span>53</span><em>upset +228</em></p><p><a class="n" href="#jack-pinnington-jones">Jack Pinnington Jones</a> d. <a class="n" href="#tomas-martin-etcheverry">Tomas Martin Etcheverry</a></p><p class="q">R128 · <span class="sc num"><span>7-6(4)</span> <span>6-3</span> <span>7-5</span></span></p></li><li><p class="rr d"><span>192</span><i>beat</i><span>23</span><em>upset +169</em></p><p><a class="n" href="#august-holmgren">August Holmgren</a> d. <a class="n" href="#tomas-machac">Tomas Machac</a></p><p class="q">R64 · <span class="sc num"><span>7-6(5)</span> <span>6-7(8)</span> <span>6-7(5)</span> <span>7-5</span> <span>7-6(5)</span></span></p></li></ol></div><div><h3>Longest matches</h3><p class="q">Durations can be wrong</p><ol class="lg"><li><p class="lt"><b class="d">5:04</b><span class="q">R32</span><i style="width:100.0%"></i></p><div class="sb " style="--n:5"><span class="sr">Lorenzo Sonego d. Brandon Nakashima 6-7(5) 7-6(8) 7-6(2) 3-6 7-6(3)</span><div class="nm win"><a class="n" href="#lorenzo-sonego">Lorenzo Sonego</a></div><div class="g1" aria-hidden="true">6<sup>5</sup></div><div class="g1 x" aria-hidden="true">7</div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">3</div><div class="g1 x" aria-hidden="true">7</div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#brandon-nakashima">Brandon Nakashima</a></div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">6<sup>8</sup></div><div class="g1" aria-hidden="true">6<sup>2</sup></div><div class="g1 x" aria-hidden="true">6</div><div class="g1" aria-hidden="true">6<sup>3</sup></div><div class="rt" aria-hidden="true"></div></div></li><li><p class="lt"><b class="d">4:40</b><span class="q">R128</span><i style="width:92.1%"></i></p><div class="sb " style="--n:5"><span class="sr">Arthur Rinderknech d. Alexander Zverev 7-6(3) 6-7(8) 6-3 6-7(5) 6-4</span><div class="nm win"><a class="n" href="#arthur-rinderknech">Arthur Rinderknech</a></div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">6<sup>8</sup></div><div class="g1 x" aria-hidden="true">6</div><div class="g1" aria-hidden="true">6<sup>5</sup></div><div class="g1 x" aria-hidden="true">6</div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#alexander-zverev">Alexander Zverev</a></div><div class="g1" aria-hidden="true">6<sup>3</sup></div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">3</div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">4</div><div class="rt" aria-hidden="true"></div></div></li><li><p class="lt"><b class="d">4:39</b><span class="q">R64</span><i style="width:91.8%"></i></p><div class="sb " style="--n:5"><span class="sr">August Holmgren d. Tomas Machac 7-6(5) 6-7(8) 6-7(5) 7-5 7-6(5)</span><div class="nm win"><a class="n" href="#august-holmgren">August Holmgren</a></div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">6<sup>8</sup></div><div class="g1" aria-hidden="true">6<sup>5</sup></div><div class="g1 x" aria-hidden="true">7</div><div class="g1 x" aria-hidden="true">7</div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#tomas-machac">Tomas Machac</a></div><div class="g1" aria-hidden="true">6<sup>5</sup></div><div class="g1 x" aria-hidden="true">7</div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">5</div><div class="g1" aria-hidden="true">6<sup>5</sup></div><div class="rt" aria-hidden="true"></div></div></li><li><p class="lt"><b class="d">4:37</b><span class="q">R128</span><i style="width:91.1%"></i></p><div class="sb " style="--n:5"><span class="sr">Carlos Alcaraz d. Fabio Fognini 7-5 6-7(5) 7-5 2-6 6-1</span><div class="nm win"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a></div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">6<sup>5</sup></div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">2</div><div class="g1 x" aria-hidden="true">6</div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#fabio-fognini">Fabio Fognini</a></div><div class="g1" aria-hidden="true">5</div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">5</div><div class="g1 x" aria-hidden="true">6</div><div class="g1" aria-hidden="true">1</div><div class="rt" aria-hidden="true"></div></div></li></ol></div></div></div></div></section>
+<section class="s" id="rounds"><div data-scope="Wimbledon 2025 · ATP main draw · courtvision" class="w g "><div class="h"><h2>Quarterfinals</h2><p>Four matches. Winner above loser.</p><div class="step"><button class="b" type="button">Round of 16</button><button class="b" type="button">Semifinals</button></div></div><div class="b0"><ol class="rl0"><li><div class="sb " style="--n:5"><span class="sr">Taylor Fritz d. Karen Khachanov 6-3 6-4 1-6 7-6(4)</span><div class="nm win"><a class="n" href="#taylor-fritz">Taylor Fritz</a><span class="rk">(5)</span></div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">6</div><div class="g1" aria-hidden="true">1</div><div class="g1 x" aria-hidden="true">7</div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#karen-khachanov">Karen Khachanov</a><span class="rk">(20)</span></div><div class="g1" aria-hidden="true">3</div><div class="g1" aria-hidden="true">4</div><div class="g1 x" aria-hidden="true">6</div><div class="g1" aria-hidden="true">6<sup>4</sup></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div></div><span class="tm num">2:36</span><button class="ib" type="button" aria-label="Statistics"><svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></button></li><li><div class="sb " style="--n:5"><span class="sr">Jannik Sinner d. Ben Shelton 7-6(2) 6-4 6-4</span><div class="nm win"><a class="n" href="#jannik-sinner">Jannik Sinner</a><span class="rk">(1)</span></div><div class="g1 x" aria-hidden="true">7</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#ben-shelton">Ben Shelton</a><span class="rk">(10)</span></div><div class="g1" aria-hidden="true">6<sup>2</sup></div><div class="g1" aria-hidden="true">4</div><div class="g1" aria-hidden="true">4</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div></div><span class="tm num">2:19</span><button class="ib" type="button" aria-label="Statistics"><svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></button></li><li><div class="sb " style="--n:5"><span class="sr">Novak Djokovic d. Flavio Cobolli 6-7(6) 6-2 7-5 6-4</span><div class="nm win"><a class="n" href="#novak-djokovic">Novak Djokovic</a><span class="rk">(6)</span></div><div class="g1" aria-hidden="true">6<sup>6</sup></div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">7</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#flavio-cobolli">Flavio Cobolli</a><span class="rk">(24)</span></div><div class="g1 x" aria-hidden="true">7</div><div class="g1" aria-hidden="true">2</div><div class="g1" aria-hidden="true">5</div><div class="g1" aria-hidden="true">4</div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div></div><span class="tm num">3:11</span><button class="ib" type="button" aria-label="Statistics"><svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></button></li><li><div class="sb " style="--n:5"><span class="sr">Carlos Alcaraz d. Cameron Norrie 6-2 6-3 6-3</span><div class="nm win"><a class="n" href="#carlos-alcaraz">Carlos Alcaraz</a><span class="rk">(2)</span></div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 x" aria-hidden="true">6</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div><div class="nm"><a class="n" href="#cameron-norrie">Cameron Norrie</a><span class="rk">(61)</span></div><div class="g1" aria-hidden="true">2</div><div class="g1" aria-hidden="true">3</div><div class="g1" aria-hidden="true">3</div><div class="g1 rt" aria-hidden="true"></div><div class="g1 rt" aria-hidden="true"></div><div class="rt" aria-hidden="true"></div></div><span class="tm num">1:39</span><button class="ib" type="button" aria-label="Statistics"><svg width="13" height="9" viewBox="0 0 13 9" fill="none" stroke="currentColor" stroke-width="2.200" aria-hidden="true"><path d="M1 1.500l5.500 5.500L12 1.500"/></svg></button></li></ol></div></div></section>
+</main><footer class="ft on sur"><div class="w"><span>Match data from Tennis Abstract / Jeff Sackmann</span><a class="n" href="#about">About the data</a><span class="q end"><span class="nw">Data through 14 Dec 2026</span> · <span class="nw">1,117,966 matches</span> · <span class="nw">1910–2026</span></span></div></footer>
+</body></html>
