@@ -1,4 +1,6 @@
-"""Dtype standardization — ported from cleaning.py."""
+"""Dtype standardization — ported from cleaning.py — and surface names."""
+import re
+
 import pandas as pd
 
 ROUND_SORT_ORDER = {
@@ -39,6 +41,21 @@ def clean_dtypes(df: pd.DataFrame) -> pd.DataFrame:
             # Missing stays missing: str(None) would store the word "None".
             df[col] = df[col].astype(str).where(df[col].notna(), pd.NA).replace('nan', pd.NA)
 
+    return df
+
+
+def plain_surface(label: str) -> str:
+    """``IHard`` and ``clay`` as the site knows them: ``Hard``, ``Clay``. The I marks an indoor court."""
+    return re.sub(r'^I(?=[A-Z])', '', label.strip()).capitalize()
+
+
+def canonicalize_surfaces(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    One name per surface, whichever way its page wrote it. For the database
+    only: the scraped files keep the page's label, the sole record of indoors.
+    """
+    df = df.copy()
+    df['surface'] = df['surface'].map(plain_surface, na_action='ignore')
     return df
 
 
