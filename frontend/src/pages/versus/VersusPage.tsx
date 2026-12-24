@@ -3,29 +3,35 @@
  * prototype/Versus.dc.html). Filters apply to the head-to-head blocks; the
  * career comparison is always the whole career.
  */
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   fetchH2H, fetchPlayerReturnStats, fetchPlayerServeStats, fetchPlayerSummary, fetchTopNRecords,
 } from '../../api/client';
-import type { H2HResponse } from '../../types/tennis';
+import type { H2HResponse, H2HRow } from '../../types/tennis';
 import { resolvePlayer, type DirectoryPlayer } from '../../api/directory';
-import FilterBar from '../../components/FilterBar';
-import { MatchRow } from '../../components/MatchRow';
+import CopyButton from '../../components/CopyButton';
+import FilterBar, { type SurfaceRecords } from '../../components/FilterBar';
+import { MatchHead, MatchRow } from '../../components/MatchRow';
+import PageStrip, { type StripItem } from '../../components/PageStrip';
 import SearchBox from '../../components/SearchBox';
 import Section from '../../components/Section';
 import { BlockError, Skeleton, SkeletonRows } from '../../components/States';
 import { SurfaceTag, TourTag } from '../../components/Tags';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useFilterPlace } from '../../hooks/useFilterPlace';
 import { useFilters, type FilterKey } from '../../hooks/useFilters';
-import { CARD_ROWS_MAX, useViewportWidth } from '../../hooks/useViewport';
 import { countActive, describeFilters, toApiParams, type Filters, type Tour } from '../../lib/filters';
 import { fmtDate, fmtPct, fmtRank } from '../../lib/format';
 import { fromWinnerLoser } from '../../lib/matches';
+import { scoreLayout } from '../../lib/score';
 import { playerPath, slugify, versusPath } from '../../lib/slug';
 import { isSurface } from '../../lib/surface';
-import { compareLine, meetingFacts, pivotWins, shortNames, type CareerLine, type SplitLine } from '../../lib/versus';
+import {
+  compareLine, meetingFacts, newestFirst, pivotWins, shortNames, type CareerLine, type SplitLine,
+} from '../../lib/versus';
+import RunningLead from './RunningLead';
 import './versus.css';
 
 const FILTER_KEYS: readonly FilterKey[] = ['surface', 'level', 'from', 'to'];
@@ -36,6 +42,12 @@ const RIVALRIES: [string, Tour, string, string][] = [
   ['Federer vs Nadal', 'M', 'Roger Federer', 'Rafael Nadal'],
   ['Evert vs Navratilova', 'F', 'Chris Evert', 'Martina Navratilova'],
   ['Djokovic vs Federer', 'M', 'Novak Djokovic', 'Roger Federer'],
+];
+const SECTIONS: StripItem[] = [
+  { id: 'split', label: 'Where they’ve met' },
+  { id: 'lead', label: 'Running lead' },
+  { id: 'meet', label: 'Every meeting' },
+  { id: 'car', label: 'The two careers' },
 ];
 const SURFACE_ORDER = ['Hard', 'Clay', 'Grass', 'Carpet'];
 const LEVEL_ORDER = ['Grand Slam', 'Tour Finals', 'Olympics', 'Masters 1000', 'ATP 250/500', 'WTA 500', 'WTA 250', 'WTA', 'Davis Cup', 'BJK Cup', 'Challenger', 'ITF'];
@@ -101,7 +113,7 @@ function Picker({ a, b }: { a: DirectoryPlayer | null | undefined; b: DirectoryP
       <p className="cv-eyebrow" style={{ margin: '0 0 10px' }}>Matchup</p>
       <div className="vs-slots">
         <Slot label="Player A" player={a} other={b} onPick={p => go(p, b)} />
-        <button type="button" className="vs-swap" aria-label="Swap players" disabled={!a || !b} onClick={() => go(b, a)}>⇄</button>
+        <button type="button" className="vs-swap" aria-label="Swap players" disabled={!a || !b} onClick={() => go(b, a)}><span aria-hidden="true">⇄</span></button>
         <Slot label="Player B" player={b} other={a} onPick={p => go(a, p)} />
       </div>
     </section>
@@ -126,10 +138,12 @@ function Rivalries() {
 
 // ── Head-to-head blocks ───────────────────────────────────────────────────────
 
-function Headline({ a, b, data, summary }: { a: DirectoryPlayer; b: DirectoryPlayer; data: H2HResponse; summary: string }) {
+function Headline({ a, b, data, meetings, summary }: {
+  a: DirectoryPlayer; b: DirectoryPlayer; data: H2HResponse; meetings: H2HRow[]; summary: string;
+}) {
   const wa = data.summary.wins_a;
   const wb = data.summary.wins_b;
-  const facts = meetingFacts(data.matches);
+  const facts = meetingFacts(meetings);
   const [sa, sb] = shortNames(a.name, b.name);
   const short = (n: string) => (n === a.name ? sa : n === b.name ? sb : n);
   const side = (p: DirectoryPlayer, w: number, other: number, align: 'left' | 'right') => (
@@ -171,6 +185,7 @@ function Headline({ a, b, data, summary }: { a: DirectoryPlayer; b: DirectoryPla
           </div>
         </div>
       )}
+      <div className="vs-actions"><CopyButton /><CopyButton what="citation" /></div>
     </section>
   );
 }
@@ -199,47 +214,14 @@ function SplitTable({ title, lines, sa, sb, glyphs }: { title: string; lines: Sp
   );
 }
 
-function Momentum({ a, data, sa, sb }: { a: DirectoryPlayer; data: H2HResponse; sa: string; sb: string }) {
-  const phone = useViewportWidth() < 760;
-  const oldestFirst = [...data.matches].reverse();
-  return (
-    <Section id="mom" title="Momentum" question={`Every meeting in date order: ${sa} wins above the line, ${sb} wins below. Select one to open it.`}>
-      <div className="vs-mom">
-        <div aria-hidden="true" className="vs-mom-axis"><span>{sa}</span><span style={{ color: 'var(--acc)' }}>{sb}</span></div>
-        <ol className="vs-mom-list" style={{ gridTemplateColumns: `repeat(${oldestFirst.length}, minmax(0, 1fr))` }}>
-          {oldestFirst.map((m, i) => {
-            const aWon = m.winner_name === a.name;
-            const label = `${fmtDate(m.date)}, ${m.tournament} ${m.round}: ${aWon ? sa : sb} won ${m.score}`;
-            const index = oldestFirst.length - 1 - i;
-            return (
-              <li key={`${m.date}${m.round}`} className="vs-mom-item">
-                <a href={`#meeting-${index}`} className="vs-mom-cell" aria-label={label} title={label}>
-                  <span style={{ background: aWon ? 'var(--ink)' : 'transparent', color: 'var(--bg)' }}>{aWon && !phone ? m.round : ''}</span>
-                  <span className="vs-mom-line" />
-                  <span style={{ background: aWon ? 'transparent' : 'var(--acc)', color: 'var(--onacc)' }}>{!aWon && !phone ? m.round : ''}</span>
-                </a>
-                <span className="vs-mom-year" aria-hidden="true">{phone ? `’${m.date.slice(2, 4)}` : m.date.slice(0, 4)}</span>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-    </Section>
-  );
-}
-
-function Meetings({ a, data, sa }: { a: DirectoryPlayer; data: H2HResponse; sa: string }) {
-  const card = useViewportWidth() <= CARD_ROWS_MAX;
+function Meetings({ a, meetings, sa }: { a: DirectoryPlayer; meetings: H2HRow[]; sa: string }) {
+  const layout = scoreLayout(meetings.map(m => m.score));
   return (
     <Section id="meet" title="Every meeting" question={`Newest first. W / L is from ${sa}’s side. Open a row for both players’ statistics.`}>
-      {!card && (
-        <div className="cv-match-head" aria-hidden="true">
-          <span /><span>Date</span><span>Event</span><span>Rd</span><span>Surface</span><span>Winner</span><span>Loser</span><span>Score</span><span style={{ textAlign: 'right' }}>Time</span><span />
-        </div>
-      )}
-      {data.matches.map((m, i) => (
+      <MatchHead />
+      {meetings.map((m, i) => (
         <div key={`${m.date}${m.round}${i}`} id={`meeting-${i}`} className="vs-meeting">
-          <MatchRow m={fromWinnerLoser(m, a.name)} card={card} />
+          <MatchRow m={fromWinnerLoser(m, a.name)} layout={layout} />
         </div>
       ))}
     </Section>
@@ -318,6 +300,17 @@ function Careers({ a, b }: { a: DirectoryPlayer; b: DirectoryPlayer }) {
   );
 }
 
+/** The head-to-head on each surface at a level and in a span of years, for the phone's filter panel. */
+async function fetchSurfaceScores(a: DirectoryPlayer, b: DirectoryPlayer, f: Filters): Promise<SurfaceRecords> {
+  const { level, year_min, year_max } = toApiParams(f);
+  const { by_surface, summary } = await fetchH2H({ player_a: a.name, player_b: b.name, tour: a.tour, level, year_min, year_max });
+  const out: SurfaceRecords = { All: { wins: summary.wins_a, losses: summary.wins_b } };
+  for (const l of pivotWins(by_surface, r => r.surface, a.name, b.name)) {
+    if (isSurface(l.label)) out[l.label] = { wins: l.a, losses: l.b };
+  }
+  return out;
+}
+
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 function PairBody({ a, b }: { a: DirectoryPlayer; b: DirectoryPlayer }) {
@@ -330,7 +323,10 @@ function PairBody({ a, b }: { a: DirectoryPlayer; b: DirectoryPlayer }) {
       player_a: a.name, player_b: b.name, tour: a.tour,
       surface: api.surface, level: api.level, year_min: api.year_min, year_max: api.year_max,
     }),
+    // A new filter must not collapse the page under the reader.
+    placeholderData: keepPreviousData,
   });
+  const { bar, panel, toFilters } = useFilterPlace();
   const active = countActive(filters, defaults);
   const span: [number, number] = [
     Math.min(a.first_year ?? 1968, b.first_year ?? 1968),
@@ -339,6 +335,7 @@ function PairBody({ a, b }: { a: DirectoryPlayer; b: DirectoryPlayer }) {
   const summary = describeFilters(filters, 'All meetings', span);
   const [sa, sb] = shortNames(a.name, b.name);
   const data = h2h.data;
+  const meetings = useMemo(() => newestFirst(data?.matches ?? []), [data]);
   const total = data ? data.summary.wins_a + data.summary.wins_b : 0;
 
   const neverText = active
@@ -347,7 +344,7 @@ function PairBody({ a, b }: { a: DirectoryPlayer; b: DirectoryPlayer }) {
 
   return (
     <>
-      <div className="cv-filterbar--bleed" style={{ position: 'sticky', top: 0, zIndex: 30 }}>
+      <div ref={bar} className="cv-filterbar--bleed">
         <FilterBar
           value={filters}
           onChange={setFilters}
@@ -357,8 +354,11 @@ function PairBody({ a, b }: { a: DirectoryPlayer; b: DirectoryPlayer }) {
           detail={data ? `${total} meeting${total === 1 ? '' : 's'}` : undefined}
           yearMin={span[0]}
           yearMax={span[1]}
+          preview={{ key: `${a.tour}:${a.name}:${b.name}`, load: f => fetchSurfaceScores(a, b, f), meetings: true }}
+          panel={panel}
         />
       </div>
+      {total > 0 && <PageStrip items={SECTIONS} filter={{ summary, onOpen: toFilters }} />}
       {h2h.isPending && <div style={{ padding: '40px 0' }}><Skeleton><div className="cv-block-skel" style={{ height: 150 }} /></Skeleton></div>}
       {h2h.isError && <div style={{ padding: '40px 0' }}><BlockError message="The head-to-head didn’t load." onRetry={() => h2h.refetch()} /></div>}
       {data && total === 0 && (
@@ -370,15 +370,15 @@ function PairBody({ a, b }: { a: DirectoryPlayer; b: DirectoryPlayer }) {
       )}
       {data && total > 0 && (
         <>
-          <Headline a={a} b={b} data={data} summary={summary} />
+          <Headline a={a} b={b} data={data} meetings={meetings} summary={summary} />
           <Section id="split" title="Where they’ve met" question="Who wins on each surface and at each level? Combinations where they’ve never met are left out.">
             <div className="vs-splits">
               <SplitTable title="Surface" sa={sa} sb={sb} glyphs lines={pivotWins(data.by_surface, r => r.surface, a.name, b.name, SURFACE_ORDER)} />
               <SplitTable title="Level" sa={sa} sb={sb} lines={pivotWins(data.by_level, r => r.level_name, a.name, b.name, LEVEL_ORDER)} />
             </div>
           </Section>
-          <Momentum a={a} data={data} sa={sa} sb={sb} />
-          <Meetings a={a} data={data} sa={sa} />
+          <RunningLead meetings={meetings} a={a.name} sa={sa} sb={sb} />
+          <Meetings a={a} meetings={meetings} sa={sa} />
         </>
       )}
       <Careers a={a} b={b} />

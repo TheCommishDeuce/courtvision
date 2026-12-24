@@ -12,14 +12,17 @@ import {
 } from '../../api/client';
 import CopyButton from '../../components/CopyButton';
 import FilterBar from '../../components/FilterBar';
+import { Chevron } from '../../components/Icons';
+import PageStrip, { type StripItem } from '../../components/PageStrip';
 import { BlockError, EmptyState, SkelBar, Skeleton } from '../../components/States';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useFilterPlace } from '../../hooks/useFilterPlace';
 import { useFilters } from '../../hooks/useFilters';
 import { useIsPhone } from '../../hooks/useViewport';
 import { MIN_COUNT_MATCHES, MIN_RATE_MATCHES } from '../../lib/constants';
 import { countActive, describeFilters, toApiParams, type Filters } from '../../lib/filters';
 import {
-  BOARDS, COLUMNS, GROUPS, boardById, formatValue, naturalDir, rowDetail, sortRows,
+  BOARDS, COLUMNS, GROUPS, boardById, formatValue, leaders, naturalDir, rowDetail, sortRows,
   type BoardDef, type Row, type SourceId,
 } from '../../lib/records';
 import { playerPath } from '../../lib/slug';
@@ -27,6 +30,7 @@ import './records.css';
 
 const SEASON = new Date().getFullYear();
 const PAGE = 50;
+const SECTIONS: StripItem[] = GROUPS.map(g => ({ id: g.id, label: g.title }));
 
 interface Source {
   rows: Row[];
@@ -51,8 +55,31 @@ function useSources(f: Filters): Record<SourceId, Source> {
   }])) as Record<SourceId, Source>;
 }
 
+const ranked = (board: BoardDef, source: Source) =>
+  sortRows(source.rows, board.key, board.dir ?? 'desc').filter(r => r[board.key] != null);
+
+function TopTen({ board, rows }: { board: BoardDef; rows: Row[] }) {
+  return (
+    <ol className="rc-list">
+      {rows.slice(0, 10).map((r, i) => {
+        const detail = rowDetail(board.source, r);
+        return (
+          <li key={`${r.player_name}${detail}`} className="rc-row">
+            <span className="rc-rank">{i + 1}</span>
+            <span className="rc-name">
+              <Link to={playerPath(r.player_name)}>{r.player_name}</Link>
+              {detail && <span className="rc-detail">{detail}</span>}
+            </span>
+            <span className="rc-val">{formatValue(r[board.key], board.fmt)}</span>
+          </li>
+        );
+      })}
+      {!rows.length && <li className="rc-row cv-muted">No qualifying players.</li>}
+    </ol>
+  );
+}
+
 function Board({ board, source, onOpen }: { board: BoardDef; source: Source; onOpen: () => void }) {
-  const rows = sortRows(source.rows, board.key, board.dir ?? 'desc').filter(r => r[board.key] != null).slice(0, 10);
   return (
     <article className="rc-board">
       <button type="button" className="rc-board-head" onClick={onOpen} aria-label={`${board.title}: open the full table`}>
@@ -64,26 +91,42 @@ function Board({ board, source, onOpen }: { board: BoardDef; source: Source; onO
         </Skeleton>
       )}
       {source.error && <div className="rc-list" style={{ paddingTop: 12 }}><BlockError message="Didn’t load." onRetry={source.retry} /></div>}
-      {!source.pending && !source.error && (
-        <ol className="rc-list">
-          {rows.map((r, i) => {
-            const detail = rowDetail(board.source, r);
-            return (
-              <li key={`${r.player_name}${detail}`} className="rc-row">
-                <span className="rc-rank">{i + 1}</span>
-                <span className="rc-name">
-                  <Link to={playerPath(r.player_name)}>{r.player_name}</Link>
-                  {detail && <span className="rc-detail">{detail}</span>}
-                </span>
-                <span className="rc-val">{formatValue(r[board.key], board.fmt)}</span>
-              </li>
-            );
-          })}
-          {!rows.length && <li className="rc-row cv-muted">No qualifying players.</li>}
-        </ol>
-      )}
+      {!source.pending && !source.error && <TopTen board={board} rows={ranked(board, source)} />}
       <p className="rc-foot">{board.foot}</p>
     </article>
+  );
+}
+
+/** A board on phones: who leads, and the top ten on a tap. */
+function BoardLine({ board, source, onOpen }: { board: BoardDef; source: Source; onOpen: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (source.error) return <div className="rc-line"><BlockError message={`${board.title} didn’t load.`} onRetry={source.retry} /></div>;
+  const rows = ranked(board, source);
+  if (source.pending || !rows.length) {
+    return (
+      <div className="rc-line rc-line-idle">
+        <small>{board.title}</small>
+        {source.pending ? <Skeleton label={`Loading ${board.title}`}><SkelBar width="60%" /></Skeleton> : <span className="cv-muted">No qualifying players</span>}
+      </div>
+    );
+  }
+  return (
+    <div className="rc-line">
+      <button type="button" className="rc-line-head" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <span><small>{board.title}</small><span className="rc-line-who">{leaders(rows, board.key)}</span></span>
+        <span className="rc-line-val">{formatValue(rows[0][board.key], board.fmt)}</span>
+        <Chevron />
+      </button>
+      {open && (
+        <>
+          <TopTen board={board} rows={rows} />
+          <div className="rc-line-foot">
+            <span>{board.foot}</span>
+            <button type="button" onClick={onOpen} aria-label={`${board.title}: open the full table`}>Full table →</button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -200,6 +243,8 @@ export default function RecordsPage() {
   const board = boardById(params.get('board'));
   useDocumentTitle(board ? board.title : 'Records');
   const sources = useSources(filters);
+  const phone = useIsPhone();
+  const { bar, panel, toFilters } = useFilterPlace();
   const active = countActive(filters, defaults);
   const summary = [filters.tour === 'F' ? 'WTA' : 'ATP', describeFilters(filters, 'All matches', [1968, SEASON])].join(' · ');
   const settled = Object.values(sources).every(s => !s.pending);
@@ -223,7 +268,7 @@ export default function RecordsPage() {
         </p>
         <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}><CopyButton /></div>
       </section>
-      <div className="cv-filterbar--bleed" style={{ position: 'sticky', top: 0, zIndex: 30 }}>
+      <div ref={bar} className="cv-filterbar--bleed">
         <FilterBar
           value={filters}
           onChange={setFilters}
@@ -234,8 +279,11 @@ export default function RecordsPage() {
           detail={board ? board.foot : `${BOARDS.length} leaderboards`}
           yearMin={1968}
           yearMax={SEASON}
+          defaults={defaults}
+          panel={panel}
         />
       </div>
+      {!empty && !board && <PageStrip items={SECTIONS} filter={{ summary, onOpen: toFilters }} />}
       {empty && (
         <EmptyState title={`No leaderboards for ${summary}`} action={<button type="button" className="cv-btn cv-btn--primary" onClick={resetFilters}>Reset filters</button>}>
           Nobody meets the minimum number of matches under these filters. Widen the years or the level.
@@ -247,12 +295,13 @@ export default function RecordsPage() {
         </section>
       )}
       {!empty && !board && GROUPS.map(g => (
-        <section key={g.id} style={{ padding: '36px 0 8px' }} aria-labelledby={`rc-${g.id}`}>
+        <section key={g.id} id={g.id} tabIndex={-1} className="rc-group" aria-labelledby={`rc-${g.id}`}>
           <h2 id={`rc-${g.id}`} className="cv-h2" style={{ marginBottom: 16 }}>{g.title}</h2>
-          <div className="rc-grid">
-            {BOARDS.filter(b => b.group === g.id).map(b => (
-              <Board key={b.id} board={b} source={sources[b.source]} onOpen={() => open(b.id)} />
-            ))}
+          <div className={phone ? 'rc-lines' : 'rc-grid'}>
+            {BOARDS.filter(b => b.group === g.id).map(b => {
+              const props = { board: b, source: sources[b.source], onOpen: () => open(b.id) };
+              return phone ? <BoardLine key={b.id} {...props} /> : <Board key={b.id} {...props} />;
+            })}
           </div>
         </section>
       ))}

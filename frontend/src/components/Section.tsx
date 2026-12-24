@@ -5,7 +5,7 @@ export default function Section({
   id, title, question, note, children, first = false,
 }: { id: string; title: string; question?: string; note?: ReactNode; children: ReactNode; first?: boolean }) {
   return (
-    <section aria-labelledby={`${id}-h`} className="cv-page-section" style={first ? { borderTop: 0 } : undefined}>
+    <section id={id} tabIndex={-1} aria-labelledby={`${id}-h`} className="cv-page-section" style={first ? { borderTop: 0 } : undefined}>
       <div className="cv-section-head" style={{ marginBottom: 20 }}>
         <div>
           <h2 id={`${id}-h`} className="cv-h2">{title}</h2>

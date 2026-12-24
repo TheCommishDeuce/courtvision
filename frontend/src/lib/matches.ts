@@ -33,7 +33,6 @@ export interface MatchRowData {
   loser: MatchSide;
   score: string;
   time?: number | null;
-  upset?: boolean;
   /** A mark in the result column when there is no W/L, e.g. ◆ for the champion's matches. */
   mark?: { glyph: string; label: string };
 }
@@ -51,7 +50,6 @@ export interface WinnerLoserRow {
   surface?: string | null;
   score: string;
   time?: Num;
-  is_upset?: boolean | null;
   winner_name: string;
   loser_name: string;
   winner_rank?: Num; loser_rank?: Num;
@@ -96,7 +94,6 @@ export function fromWinnerLoser(r: WinnerLoserRow, focal?: string, extra?: Parti
     loser: side(r, 'loser'),
     score: r.score,
     time: n(r.time),
-    upset: !!r.is_upset,
     ...extra,
   };
 }
@@ -125,7 +122,6 @@ export function fromPlayerRow(r: PlayerMatchRow): MatchRowData {
     loser: won ? them : me,
     score: r.score,
     time: n(r.time),
-    upset: r.is_upset,
   };
 }
 
@@ -144,7 +140,6 @@ export function fromRelationalRow(r: RelationalMatchRow): MatchRowData {
     key: `${r.date}|${r.round}|${r.player_name}|${r.opponent_name}`,
     result: r.result, date: r.date, tournament: r.tournament, tour: r.tour, year: r.year, round: r.round,
     surface: r.surface, winner: won ? me : them, loser: won ? them : me, score: r.score, time: n(r.time),
-    upset: r.is_upset,
   };
 }
 

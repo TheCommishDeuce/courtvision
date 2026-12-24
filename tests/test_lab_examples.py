@@ -77,8 +77,8 @@ def test_example_runs_through_the_query_endpoint(con, example_id: str, sql: str)
 
 def test_the_comeback_example_finds_the_comeback(con) -> None:
     sql = dict(_examples())["slam-final-comebacks"]
-    cur, _ = q._execute(con, q._wrap(q._clean_sql(sql), 10))
-    assert [r[2] for r in cur.fetchall()] == ["Carlos Alcaraz"]
+    cur, columns = q._execute(con, q._wrap(q._clean_sql(sql), 10))
+    assert [r[columns.index("winner_name")] for r in cur.fetchall()] == ["Carlos Alcaraz"]
 
 
 def test_the_slam_upset_example_keeps_quarterfinals_and_leaves_out_qualifying(con) -> None:

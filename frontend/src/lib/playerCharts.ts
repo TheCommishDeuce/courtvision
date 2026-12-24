@@ -1,5 +1,6 @@
 /** Pure helpers for the Player page charts (DESIGN.md › Player › Career shape). */
-import type { HeatmapCell, RankHistoryPoint } from '../types/tennis';
+import type { HeatmapCell, PlayerMatchRow, RankHistoryPoint } from '../types/tennis';
+import { parseScore } from './score';
 
 export const ordinal = (n: number): string => {
   const r = Math.floor(n);
@@ -9,6 +10,58 @@ export const ordinal = (n: number): string => {
 
 /** Heat tint for a win %: color-mix share of the accent, 4–42%. */
 export const heatShare = (winPct: number): number => Math.max(4, Math.min(42, (winPct - 40) * 0.8));
+
+// ── Tournaments of the last 52 weeks ───────────────────────────────────────
+
+const ROUND_ORDER = ['Q1', 'Q2', 'Q3', 'Q4', 'R128', 'R64', 'ER', 'R32', 'R16', 'RR', 'QF', 'SF', 'BR', 'F'];
+
+/** One tournament a player entered, and how far they got. */
+export interface EventRun {
+  key: string;
+  tournament: string;
+  surface: string;
+  tour: string;
+  year: number;
+  /** One per match played, first round first. */
+  matches: { round: string; won: boolean; opponent: string }[];
+  title: boolean;
+  /** "Won", or the round of the last match. */
+  result: string;
+}
+
+/** Matches in runs of one tournament, in the order they came. */
+export function groupByEvent(rows: readonly PlayerMatchRow[]): PlayerMatchRow[][] {
+  const events = new Map<string, PlayerMatchRow[]>();
+  for (const r of rows) {
+    const key = `${r.date.slice(0, 10)}|${r.tournament}`;
+    const run = events.get(key);
+    if (run) run.push(r); else events.set(key, [r]);
+  }
+  return [...events.values()];
+}
+
+/** The tournaments behind a list of matches, oldest first. Walkovers decide a title but are not matches played. */
+export function eventRuns(rows: readonly PlayerMatchRow[]): EventRun[] {
+  return groupByEvent(rows)
+    .map(list => {
+      const ms = [...list].sort((a, b) => ROUND_ORDER.indexOf(a.round) - ROUND_ORDER.indexOf(b.round));
+      const last = ms[ms.length - 1];
+      // Winning a match in a team final is not a title of one's own.
+      const title = last.round === 'F' && last.result === 'W' && last.level !== 'D';
+      return {
+        key: `${last.date.slice(0, 10)}|${last.tournament}`,
+        tournament: last.tournament,
+        surface: last.surface,
+        tour: last.tour,
+        year: Number(last.date.slice(0, 4)),
+        matches: ms.filter(m => parseScore(m.score).ending !== 'W/O')
+          .map(m => ({ round: m.round, won: m.result === 'W', opponent: m.opponent_name })),
+        title,
+        result: title ? 'Won' : last.round,
+      };
+    })
+    .sort((a, b) => a.key.localeCompare(b.key));
+}
 
 // ── Ranking trajectory ─────────────────────────────────────────────────────
 

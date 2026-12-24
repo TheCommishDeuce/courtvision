@@ -58,6 +58,9 @@ describe('RecordsPage', () => {
     expect(get).toHaveBeenCalledWith('/leaders/serve', expect.objectContaining({
       tour: 'M', level: 'All Tour', year_min: season, year_max: season, min_matches: 20,
     }));
+    // Where the page starts is not marked as a change.
+    expect(screen.getByLabelText('Level')).not.toHaveAttribute('data-changed');
+    expect(screen.getByLabelText('From')).not.toHaveAttribute('data-changed');
     const wins = screen.getByRole('button', { name: 'Most wins: open the full table' }).closest('article')!;
     await waitFor(() => expect(within(wins).getAllByRole('listitem')[0]).toHaveTextContent('Jannik Sinner'));
   });
@@ -89,6 +92,19 @@ describe('RecordsPage', () => {
     expect(sort).toHaveValue('wins');
     expect(screen.queryByRole('table')).toBeNull();
     expect((await screen.findAllByRole('listitem'))[0]).toHaveTextContent('Jannik Sinner');
+  });
+
+  it('gives each board one line on phones, opening to its top ten', async () => {
+    setWidth(390);
+    mockApi();
+    renderAt('/records');
+    const line = await screen.findByRole('button', { name: /^Most wins\s*Jannik Sinner\s*37$/ });
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    fireEvent.click(line);
+    expect(line).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('listitem')).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Most wins: open the full table' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/records?board=wins');
   });
 
   it('says when nobody qualifies', async () => {
