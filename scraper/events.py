@@ -28,6 +28,7 @@ from datetime import date, datetime, timedelta
 from typing import Callable, Optional
 from urllib.parse import quote, unquote
 
+from pipeline.cleaner import plain_surface
 from scraper.config import (
     ATP_SEASON_URL, ATP_TOURNEY_URL, EVENT_COVER_WEEKS, EVENT_FRESH_WEEKS, WTA_SEASON_URL, WTA_TOURNEY_URL,
 )
@@ -163,11 +164,8 @@ SURFACES = {'Hard', 'Clay', 'Grass', 'Carpet'}
 
 
 def _parse_surface(text: str) -> Optional[str]:
-    """
-    ``IHard`` (indoor) is ``Hard`` on player pages and in the database. None if
-    the cell holds something else: Monte Carlo 2026 has the event's name there.
-    """
-    surface = re.sub(r'^I(?=[A-Z])', '', text.strip()).capitalize()
+    """None if the cell holds something else: Monte Carlo 2026 has the event's name there."""
+    surface = plain_surface(text)
     return surface if surface in SURFACES else None
 
 

@@ -8,7 +8,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from db.connection import get_db
-from pipeline.cleaner import clean_dtypes
+from pipeline.cleaner import canonicalize_surfaces, clean_dtypes
 from pipeline.enricher import add_derived_columns
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ def write_player_parquet(df: pd.DataFrame, out_path: Path) -> None:
 def write_master_parquet(df: pd.DataFrame, out_dir: Path) -> None:
     """Write flat master parquet (single file, all columns included)."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    prepped = _prepare_df(df)
+    prepped = canonicalize_surfaces(_prepare_df(df))
     out_path = out_dir / 'matches.parquet'
     prepped.to_parquet(out_path, index=False, engine='pyarrow')
     logger.info(f"Wrote {len(prepped)} rows to master parquet at {out_path}")
