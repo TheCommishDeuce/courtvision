@@ -1,12 +1,13 @@
-/** Form: the three windows, the last-20 strip, recent notable wins and losses. */
+/** Form: the three windows, the year's tournaments, recent notable wins and losses. */
 import { Link } from 'react-router-dom';
-import type { PlayerFormMatchRow, PlayerMatchRow } from '../../types/tennis';
+import type { PlayerFormMatchRow } from '../../types/tennis';
 import Section from '../../components/Section';
 import { BlockError, Skeleton } from '../../components/States';
-import { fmtDate, fmtDayMonth, fmtPct, fmtRankParen } from '../../lib/format';
+import { fmtDayMonth, fmtPct, fmtRankParen } from '../../lib/format';
 import { playerPath } from '../../lib/slug';
 import type { PlayerFilterParams } from '../../api/player';
 import { useForm, useShapeMatches } from './data';
+import Tournaments from './Tournaments';
 
 function NotableRow({ r }: { r: PlayerFormMatchRow }) {
   return (
@@ -18,25 +19,6 @@ function NotableRow({ r }: { r: PlayerFormMatchRow }) {
       </span>
       <span className="pl-row-meta">{r.tournament} · <span className="cv-mono">{r.round}</span></span>
     </div>
-  );
-}
-
-function Strip({ last20 }: { last20: PlayerMatchRow[] }) {
-  const oldestFirst = [...last20].reverse();
-  const wins = last20.filter(m => m.result === 'W').length;
-  return (
-    <>
-      <div className="pl-strip-head">
-        <span>Last {last20.length} matches, oldest → latest</span>
-        <span>{wins}–{last20.length - wins}</span>
-      </div>
-      <ol className="pl-strip">
-        {oldestFirst.map(m => {
-          const title = `${m.result === 'W' ? 'Won' : 'Lost'} v ${m.opponent_name}, ${m.tournament} ${m.round}, ${fmtDate(m.date)}`;
-          return <li key={`${m.date}${m.round}${m.opponent_name}`} className={m.result} title={title} aria-label={title}>{m.result}</li>;
-        })}
-      </ol>
-    </>
   );
 }
 
@@ -61,7 +43,7 @@ export default function Form({ params, surname, scope }: { params: PlayerFilterP
               );
             })}
           </div>
-          {matches.data && matches.data.last20.length > 0 && <Strip last20={matches.data.last20} />}
+          {matches.data && matches.data.recent52w.length > 0 && <Tournaments rows={matches.data.recent52w} />}
           <div className="pl-two">
             <div>
               <h3 className="cv-h3">Recent wins over top-50 players</h3>

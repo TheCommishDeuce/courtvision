@@ -81,13 +81,27 @@ describe('VersusPage', () => {
     expect(screen.getByRole('table', { name: 'Career comparison' })).toBeInTheDocument();
   });
 
-  it('links momentum cells to their meeting rows', async () => {
+  it('draws the running lead, each point linking to its meeting', async () => {
     mockApi();
     renderAt('/versus/jannik-sinner/carlos-alcaraz');
-    await screen.findByText('Momentum');
-    const cells = screen.getAllByRole('link', { name: /won/ }).filter(l => l.getAttribute('href')?.startsWith('#meeting-'));
-    expect(cells.length).toBe(V.h2h.response.matches.length);
-    expect(document.getElementById('meeting-0')).not.toBeNull();
+    const plot = await screen.findByRole('group', { name: /^Running lead over 10 meetings, now: Alcaraz \+4$/ });
+    const points = within(plot).getAllByRole('link');
+    expect(points).toHaveLength(V.h2h.response.matches.length);
+    expect(points[0]).toHaveAttribute('href', '#meeting-9');
+    expect(points[0]).toHaveAccessibleName(/2024, .* SF: Alcaraz won/);
+    expect(document.getElementById('meeting-9')).toHaveTextContent('Carlos Alcaraz');
+    expect(document.getElementById('meeting-0')).toHaveTextContent('Jannik Sinner');
+  });
+
+  it('links to its sections and offers the link and citation', async () => {
+    mockApi();
+    renderAt('/versus/jannik-sinner/carlos-alcaraz');
+    const strip = await screen.findByRole('navigation', { name: 'On this page' });
+    for (const link of within(strip).getAllByRole('link')) {
+      expect(document.getElementById(link.getAttribute('href')!.slice(1))).not.toBeNull();
+    }
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy citation' })).toBeInTheDocument();
   });
 
   it('says when they never met under the filters and keeps the careers', async () => {
@@ -95,7 +109,7 @@ describe('VersusPage', () => {
     renderAt('/versus/jannik-sinner/rafael-nadal?surface=Grass');
     expect(await screen.findByText('Sinner and Nadal never met on grass under these filters.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'The two careers' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/versus\/jannik-sinner\/rafael-nadal$/));
   });
 

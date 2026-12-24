@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARDS, COLUMNS, GROUPS, formatValue, naturalDir, rowDetail, sortRows } from './records';
+import { BOARDS, COLUMNS, GROUPS, formatValue, leaders, naturalDir, rowDetail, sortRows } from './records';
 
 describe('records registry', () => {
   it('has eight boards per group, each ranking a real column of its source', () => {
@@ -27,6 +27,16 @@ describe('records registry', () => {
   it('knows which way is better', () => {
     expect(naturalDir('draw', 'avg_opp_rank')).toBe('asc');
     expect(naturalDir('activity', 'wins')).toBe('desc');
+  });
+
+  it('names who leads a board, ties included', () => {
+    const row = (player_name: string, titles: number) => ({ player_name, titles });
+    const [a, b, c, d] = [row('Jannik Sinner', 5), row('Alex De Minaur', 5), row('Taylor Fritz', 5), row('Tommy Paul', 1)];
+    expect(leaders([a, d], 'titles')).toBe('Jannik Sinner');
+    expect(leaders([a, b, d], 'titles')).toBe('Sinner and De Minaur');
+    expect(leaders([a, b, c, d], 'titles')).toBe('Sinner and 2 more');
+    expect(leaders([a, a, d], 'titles')).toBe('Jannik Sinner'); // two runs of one player
+    expect(leaders([], 'titles')).toBe('');
   });
 
   it('describes per-run rows', () => {

@@ -2,14 +2,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PlayerFilterParams } from '../../api/player';
-import MatchList from '../../components/MatchRow';
+import { MatchRow } from '../../components/MatchRow';
 import Section from '../../components/Section';
 import { BlockError, Skeleton, SkeletonRows } from '../../components/States';
+import { SurfaceTag } from '../../components/Tags';
 import type { Filters } from '../../lib/filters';
 import { fmtDate, fmtInt, fmtPct } from '../../lib/format';
 import { labHref, playerMatchesSql } from '../../lib/labSql';
 import { fromPlayerRow } from '../../lib/matches';
-import { ordinal } from '../../lib/playerCharts';
+import { groupByEvent, ordinal } from '../../lib/playerCharts';
+import { scoreLayout } from '../../lib/score';
+import { tournamentPath } from '../../lib/slug';
 import {
   useCareerSummary, useMilestones, useRecentMatches, useReturn, useReturnPct, useServe, useServePct, useTopN, type Who,
 } from './data';
@@ -161,22 +164,39 @@ export function Milestones({ who, surname }: { who: Who; surname: string }) {
   );
 }
 
-const SHOWN = 10;
+/** The first view: whole tournaments, until there are at least this many matches. */
+const FIRST_VIEW = 8;
 
 export function RecentMatches({ who, params, filters, scope }: { who: Who; params: PlayerFilterParams; filters: Filters; scope: string }) {
   const q = useRecentMatches(params);
   const [all, setAll] = useState(false);
-  const rows = (q.data?.recent52w ?? []).map(fromPlayerRow);
+  const rows = q.data?.recent52w ?? [];
+  const events = groupByEvent(rows);
+  let first = 0;
+  for (let n = 0; n < FIRST_VIEW && first < events.length; first++) n += events[first].length;
+  const layout = scoreLayout(rows.map(r => r.score));
   return (
     <Section id="matches" title="Recent matches" question="The last 52 weeks, most recent first. Open a row for the match statistics." note={scope}>
       {q.isPending && <SkeletonRows rows={8} />}
       {q.isError && <BlockError message="Recent matches didn’t load." onRetry={() => q.refetch()} />}
       {q.data && !rows.length && <p className="cv-muted">No matches in the 52 weeks before the latest one.</p>}
-      {rows.length > 0 && <MatchList matches={all ? rows : rows.slice(0, SHOWN)} />}
+      {(all ? events : events.slice(0, first)).map(run => {
+        const e = run[0];
+        const year = e.date.slice(0, 4);
+        return (
+          <section key={`${e.date}${e.tournament}`} className="pl-event" aria-label={`${e.tournament} ${year}`}>
+            <div className="pl-event-head">
+              <h3><Link to={tournamentPath(e.tournament, year, e.tour)}>{e.tournament}</Link> {year}</h3>
+              <p><SurfaceTag surface={e.surface} /><span>{e.level_name}</span><span>Starts {fmtDate(e.date)}</span></p>
+            </div>
+            <div>{run.map(fromPlayerRow).map(m => <MatchRow key={m.key} m={m} layout={layout} look="round" />)}</div>
+          </section>
+        );
+      })}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginTop: 16 }}>
-        {rows.length > SHOWN && (
+        {events.length > first && (
           <button type="button" className="cv-btn" onClick={() => setAll(a => !a)}>
-            {all ? 'Show fewer' : `Show all ${rows.length}`}
+            {all ? 'Show fewer' : `Show all ${rows.length} matches`}
           </button>
         )}
         <Link to={labHref(playerMatchesSql(who.player, who.tour, filters))} style={{ fontWeight: 600 }}>All matches in the Lab →</Link>

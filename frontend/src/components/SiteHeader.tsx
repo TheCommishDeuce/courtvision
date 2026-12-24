@@ -1,24 +1,55 @@
-/** Site header (DESIGN.md › Shell › Header). */
+/** Site header. On phones the search and the menu each open a sheet. */
 import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useIsPhone } from '../hooks/useViewport';
-import { THEME_LABEL, THEMES, useTheme } from '../hooks/useTheme';
+import { THEME_LABEL, THEMES, useTheme, type Theme } from '../hooks/useTheme';
 import { onSearchFill } from '../lib/searchBus';
+import { CloseIcon, MenuIcon } from './Icons';
 import SearchBox, { MagnifierIcon } from './SearchBox';
+import Sheet from './Sheet';
 
 const NAV = [
+  { to: '/versus', label: 'Matchup' },
   { to: '/records', label: 'Records' },
   { to: '/tournament', label: 'Tournaments' },
   { to: '/lab', label: 'Lab' },
 ];
 
-function Nav({ phone }: { phone: boolean }) {
+const Wordmark = ({ onClick }: { onClick?: () => void }) => (
+  <Link to="/" className="cv-wordmark" aria-label="courtvision home" onClick={onClick}>courtvision</Link>
+);
+
+function ThemeSwitch({ theme, setTheme, small = false }: { theme: Theme; setTheme: (t: Theme) => void; small?: boolean }) {
   return (
-    <nav aria-label="Main" className={phone ? 'cv-nav cv-nav--phone' : 'cv-nav'}>
-      {NAV.map(n => (
-        <NavLink key={n.to} to={n.to}>{n.label}</NavLink>
+    <div role="group" aria-label="Theme" className={small ? 'cv-seg cv-seg--small' : 'cv-seg cv-seg--fill'}>
+      {THEMES.map(t => (
+        <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>{THEME_LABEL[t]}</button>
       ))}
-    </nav>
+    </div>
+  );
+}
+
+function MenuSheet({ theme, setTheme, onClose }: { theme: Theme; setTheme: (t: Theme) => void; onClose: () => void }) {
+  return (
+    <Sheet label="Menu" className="cv-sheet cv-sheet--menu" onClose={onClose}>
+      <div className="cv-header">
+        <div className="cv-header-row">
+          <Wordmark onClick={onClose} />
+          <button type="button" className="cv-icon-btn" style={{ marginLeft: 'auto' }} aria-label="Close menu" onClick={onClose}><CloseIcon /></button>
+        </div>
+      </div>
+      <nav aria-label="Main" className="cv-menu">
+        {[...NAV, { to: '/about', label: 'About the data' }].map(n => (
+          <NavLink key={n.to} to={n.to} onClick={onClose}>
+            {({ isActive }) => <>{n.label}<small aria-hidden="true">{isActive ? 'You are here' : '→'}</small></>}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="cv-menu-theme">
+        <p className="cv-muted" aria-hidden="true">Theme</p>
+        <ThemeSwitch theme={theme} setTheme={setTheme} />
+      </div>
+    </Sheet>
   );
 }
 
@@ -31,6 +62,7 @@ export default function SiteHeader({ pageOwnsSlash = false }: SiteHeaderProps) {
   const phone = useIsPhone();
   const [theme, setTheme] = useTheme();
   const [sheet, setSheet] = useState<{ q: string } | null>(null);
+  const [menu, setMenu] = useState(false);
 
   // A page asking to fill the header search opens the sheet on phones.
   useEffect(() => onSearchFill(fill => {
@@ -51,55 +83,34 @@ export default function SiteHeader({ pageOwnsSlash = false }: SiteHeaderProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [phone, pageOwnsSlash]);
 
-  useEffect(() => {
-    if (!sheet) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, [sheet]);
-
-  const next = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
-
   return (
     <header className="cv-header">
       <div className="cv-header-row">
-        <Link to="/" className="cv-wordmark" aria-label="courtvision home">courtvision</Link>
-        {!phone && (
-          <>
-            <div className="cv-header-search">
-              <SearchBox channel="header" slashFocus={!pageOwnsSlash} />
-            </div>
-            <Nav phone={false} />
-            <div role="group" aria-label="Theme" className="cv-seg cv-seg--small" style={{ flex: 'none' }}>
-              {THEMES.map(t => (
-                <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>
-                  {THEME_LABEL[t]}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {phone && (
+        <Wordmark />
+        {phone ? (
           <div className="cv-phone-actions">
             <button type="button" className="cv-icon-btn" aria-label="Search" onClick={() => setSheet({ q: '' })}>
               <MagnifierIcon size={20} />
             </button>
-            <button
-              type="button"
-              className="cv-theme-cycle"
-              aria-label={`Theme: ${THEME_LABEL[theme]}. Change to ${THEME_LABEL[next]}`}
-              onClick={() => setTheme(next)}
-            >
-              {THEME_LABEL[theme]}
+            <button type="button" className="cv-icon-btn" aria-label="Menu" aria-haspopup="dialog" onClick={() => setMenu(true)}>
+              <MenuIcon />
             </button>
           </div>
+        ) : (
+          <>
+            <div className="cv-header-search">
+              <SearchBox channel="header" slashFocus={!pageOwnsSlash} />
+            </div>
+            <nav aria-label="Main" className="cv-nav">
+              {NAV.map(n => <NavLink key={n.to} to={n.to}>{n.label}</NavLink>)}
+            </nav>
+            <ThemeSwitch theme={theme} setTheme={setTheme} small />
+          </>
         )}
       </div>
-      {phone && <Nav phone />}
+      {phone && menu && <MenuSheet theme={theme} setTheme={setTheme} onClose={() => setMenu(false)} />}
       {phone && sheet && (
-        <div role="dialog" aria-modal="true" aria-label="Search" className="cv-sheet">
+        <Sheet label="Search" className="cv-sheet" onClose={() => setSheet(null)}>
           <div className="cv-sheet-row">
             <div className="cv-sheet-search">
               <SearchBox
@@ -111,7 +122,7 @@ export default function SiteHeader({ pageOwnsSlash = false }: SiteHeaderProps) {
             </div>
             <button type="button" className="cv-sheet-cancel" onClick={() => setSheet(null)}>Cancel</button>
           </div>
-        </div>
+        </Sheet>
       )}
     </header>
   );

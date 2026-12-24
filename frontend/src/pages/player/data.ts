@@ -6,7 +6,9 @@ import {
   fetchRankHistory, fetchSurfaceHeatmap, fetchTopNRecords,
 } from '../../api/client';
 import { fetchSplitMatches, fetchSplits, type PlayerFilterParams } from '../../api/player';
-import type { Tour } from '../../lib/filters';
+import type { SurfaceRecords } from '../../components/FilterBar';
+import { toApiParams, type Filters, type Tour } from '../../lib/filters';
+import { isSurface } from '../../lib/surface';
 
 export interface Who {
   player: string;
@@ -21,6 +23,21 @@ export const useFilteredSummary = (p: PlayerFilterParams, enabled: boolean) =>
   useQ(['pl-summary', p], () => fetchPlayerSummary(p), enabled);
 export const useForm = (p: PlayerFilterParams) =>
   useQ(['pl-form', p], () => fetchPlayerForm({ player: p.player, tour: p.tour, surface: p.surface, level: p.level }));
+/** The record on each surface at a level and in a span of years, for the phone's filter panel. */
+export async function fetchSurfaceRecords(who: Who, f: Filters): Promise<SurfaceRecords> {
+  const { level, year_min, year_max } = toApiParams({ ...f, surface: 'All' });
+  const { by_surface, by_year } = await fetchPlayerMatches({ ...who, level, year_min, year_max });
+  const out: SurfaceRecords = {};
+  for (const r of by_surface) {
+    if (isSurface(r.surface)) out[r.surface] = { wins: r.wins, losses: r.total - r.wins };
+  }
+  // Summed over years, since a match can lack its surface.
+  out.All = {
+    wins: by_year.reduce((n, r) => n + r.wins, 0),
+    losses: by_year.reduce((n, r) => n + r.total - r.wins, 0),
+  };
+  return out;
+}
 /** Surface and level only: years narrow the charts rather than the data. */
 export const useShapeMatches = (p: PlayerFilterParams) =>
   useQ(['pl-matches', { player: p.player, tour: p.tour, surface: p.surface, level: p.level }],

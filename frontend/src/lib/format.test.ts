@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDate, fmtDayMonth, fmtDuration, fmtInt, fmtPct, fmtRank, fmtRankParen, record, roundName } from './format';
+import { fmtDate, fmtDayMonth, fmtDuration, fmtInt, fmtPct, fmtRank, fmtRankParen, record, roundName, surname } from './format';
 
 describe('format', () => {
+  it('keeps particles with the last name', () => {
+    expect(['Jannik Sinner', 'Alex De Minaur', 'Botic Van De Zandschulp', 'Gaston Gaudio', 'De Dios'].map(surname))
+      .toEqual(['Sinner', 'De Minaur', 'Van De Zandschulp', 'Gaudio', 'Dios']);
+  });
+
   it('formats counts, percentages and dates', () => {
     expect(fmtInt(1069410)).toBe('1,069,410');
     expect(fmtPct(64.444)).toBe('64.4%');

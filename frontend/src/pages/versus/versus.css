@@ -27,26 +27,51 @@
 .vs-sub { text-align: center; margin: 14px 0 0; font-size: 14px; color: var(--ink2); }
 .vs-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px 28px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line2); }
 .vs-fact-v { font-size: 17px; font-weight: 600; }
+.vs-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 
 .vs-splits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 28px 56px; }
 .vs-split-row { display: grid; grid-template-columns: minmax(90px, 1fr) 34px minmax(0, 2fr) 34px; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: 15px; }
 .vs-split-row--head { padding: 0 0 6px; border-bottom: 1px solid var(--ink); font-size: 12px; color: var(--ink2); }
+.vs-split-row--head > :last-child { justify-self: end; }
 .vs-split-bar { display: flex; height: 10px; gap: 2px; }
 .vs-split-bar > span { border-radius: 1px; }
 
-.vs-mom { display: flex; gap: 10px; }
-.vs-mom-axis { flex: none; display: flex; flex-direction: column; justify-content: space-between; height: 88px; font-size: 12px; font-weight: 600; text-align: right; width: 72px; overflow-wrap: anywhere; }
-.vs-mom-list { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 4px; }
-.vs-mom-item { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
-.vs-mom-cell { display: grid; grid-template-rows: 42px 4px 42px; text-decoration: none; }
-.vs-mom-cell:hover { text-decoration: none; opacity: 0.85; }
-.vs-mom-cell > span { border-radius: 2px; font-size: 11px; font-weight: 700; display: grid; place-items: center; overflow: hidden; }
-.vs-mom-line { border-top: 1px solid var(--ink); margin-top: 2px; }
-.vs-mom-year { font-size: 11px; color: var(--ink2); text-align: center; margin-top: 4px; white-space: nowrap; overflow: hidden; }
+.vs-lead { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 0 12px; }
+.vs-lead > :not(.vs-lead-now) { grid-column: 1; }
+.vs-lead-plot { position: relative; height: 230px; container-type: inline-size; }
+.vs-lead-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; }
+.vs-lead-plot path { vector-effect: non-scaling-stroke; }
+.vs-lead-level { stroke: var(--line); }
+.vs-lead-line { stroke: var(--ink); stroke-width: 1.5; }
+/* Points narrow with the number of meetings, down to dots for a rivalry of a hundred. */
+.vs-lead-plot a {
+  position: absolute; width: clamp(5px, 100cqw / var(--n), 24px); height: 24px; transform: translate(-50%, -50%); display: grid; place-items: center;
+  font-size: clamp(4px, 82cqw / var(--n), 12px); line-height: 1;
+}
+.vs-lead-plot a:hover { text-decoration: none; }
+.vs-lead-plot .cv-glyph { font-size: inherit; line-height: 0.9; background: var(--bg); }
+.vs-lead-side { font-size: 12px; color: var(--ink2); }
+.vs-lead-now { grid-column: 2; grid-row: 2; position: relative; font-size: 13px; }
+.vs-lead-now span { position: absolute; inset-inline: 0; transform: translateY(-50%); line-height: 1.25; overflow-wrap: anywhere; }
+.vs-lead-x { position: relative; height: 20px; margin-top: 4px; border-top: 1px solid var(--line2); font-size: 11px; color: var(--ink2); }
+.vs-lead-x span { position: absolute; top: 4px; }
+.vs-lead-note { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 14px 0 0; font-size: 13px; color: var(--ink2); }
 
 .vs-careers-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 1.2fr) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line2); font-size: 15px; align-items: center; }
 .vs-careers-row--head { padding: 8px 0; border-bottom: 1px solid var(--ink); font-weight: 700; }
 .vs-careers-row > :first-child { text-align: right; }
 .vs-careers-label { text-align: center; font-size: 13px; color: var(--ink2); }
 .vs-better { font-weight: 700; }
+.vs-meeting { scroll-margin-top: 60px; }
 .vs-meeting:target { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+@media (max-width: 759px) {
+  .vs-slots { grid-template-columns: minmax(0, 1fr) 48px; gap: 8px; align-items: stretch; }
+  .vs-swap { grid-column: 2; grid-row: 1 / span 2; width: 48px; height: auto; }
+  .vs-swap span { display: inline-block; transform: rotate(90deg); }
+  .vs-slot-label { display: none; }
+  .vs-name { font-size: 16px; }
+  .vs-actions .cv-btn { flex: 1; }
+  .vs-lead { grid-template-columns: minmax(0, 1fr) 74px; }
+  .vs-lead-plot { height: 210px; }
+}

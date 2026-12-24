@@ -1,6 +1,8 @@
 /* Records (prototype/Records.dc.html). */
 .rc-top { padding: clamp(28px, 5vw, 48px) 0 20px; }
 .rc-back { border: 0; background: transparent; padding: 0; min-height: 36px; color: var(--acc); cursor: pointer; font-size: 14px; }
+.rc-group { padding: 36px 0 8px; scroll-margin-top: 45px; }
+.rc-group:focus { outline: none; }
 .rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 20px; }
 .rc-board { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 4px; background: var(--card); padding: 14px 16px 12px; min-width: 0; }
 .rc-board-head {
@@ -17,6 +19,21 @@
 .rc-detail { display: block; font-size: 12px; color: var(--ink2); }
 .rc-val { font-weight: 700; white-space: nowrap; }
 .rc-foot { margin: 8px 0 0; font-size: 12px; color: var(--ink2); }
+
+/* On phones: a line per board, opening to its top ten. */
+.rc-lines { border-top: 1px solid var(--ink); }
+.rc-line { border-bottom: 1px solid var(--line2); }
+.rc-line-idle, .rc-line-head { min-height: 58px; padding: 9px 0; }
+.rc-line-head {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; gap: 2px 14px; align-items: center; width: 100%;
+  border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer;
+}
+.rc-line small { display: block; font-size: 13px; color: var(--ink2); }
+.rc-line-who { font-size: 16px; font-weight: 600; }
+.rc-line-val { font-size: 19px; font-weight: 700; }
+.rc-line .rc-list { min-height: 0; border-top: 1px solid var(--line2); }
+.rc-line-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 6px; font-size: 13px; color: var(--ink2); }
+.rc-line-foot button { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--acc); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 
 .rc-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 4px; }
 .rc-table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }

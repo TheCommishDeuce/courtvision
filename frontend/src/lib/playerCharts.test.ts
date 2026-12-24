@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { firstAtOrBetter, heatShare, ordinal, rankByYear, rankChart, surfaceLevelGrid } from './playerCharts';
+import type { PlayerMatchRow } from '../types/tennis';
+import { eventRuns, firstAtOrBetter, heatShare, ordinal, rankByYear, rankChart, surfaceLevelGrid } from './playerCharts';
 
 const history = [
   { date: '2018-03-12T00:00:00', rank: 1583 },
@@ -61,5 +62,35 @@ describe('player charts', () => {
     expect(g.totals.cells[1]).toEqual({ wins: 29, total: 43 });
     expect(g.totals.cells[2]).toBeNull();
     expect(g.totals.all).toEqual({ wins: 89, total: 113 });
+  });
+});
+
+const played = (date: string, tournament: string, round: string, result: 'W' | 'L', extra: Partial<PlayerMatchRow> = {}) =>
+  ({ date, tournament, round, result, score: '6-4 6-4', surface: 'Clay', tour: 'M', level: 'A', opponent_name: 'X', ...extra }) as PlayerMatchRow;
+
+describe('tournaments of the last 52 weeks', () => {
+  it('groups matches by event, oldest first, with the rounds in order', () => {
+    const runs = eventRuns([
+      played('2026-06-29T00:00:00', 'Wimbledon', 'F', 'W'),
+      played('2026-06-29T00:00:00', 'Wimbledon', 'SF', 'W'),
+      played('2026-05-25T00:00:00', 'Roland Garros', 'R64', 'L'),
+      played('2026-05-25T00:00:00', 'Roland Garros', 'R128', 'W'),
+    ]);
+    expect(runs.map(e => [e.tournament, e.year, e.result, e.title])).toEqual([['Roland Garros', 2026, 'R64', false], ['Wimbledon', 2026, 'Won', true]]);
+    expect(runs[0].matches.map(m => [m.round, m.won])).toEqual([['R128', true], ['R64', false]]);
+  });
+
+  it('keeps two editions of one event apart', () => {
+    expect(eventRuns([played('2026-01-05', 'Doha', 'F', 'W'), played('2025-01-06', 'Doha', 'QF', 'L')]).map(e => e.year)).toEqual([2025, 2026]);
+  });
+
+  it('leaves walkovers out of the matches but not out of the title', () => {
+    const [e] = eventRuns([played('2026-01-05', 'Doha', 'SF', 'W'), played('2026-01-05', 'Doha', 'F', 'W', { score: 'W/O' })]);
+    expect(e.matches).toHaveLength(1);
+    expect(e.title).toBe(true);
+  });
+
+  it('counts no title for a match won in a team final', () => {
+    expect(eventRuns([played('2025-11-23', 'BJK Cup Finals', 'F', 'W', { level: 'D' })])[0]).toMatchObject({ title: false, result: 'F' });
   });
 });

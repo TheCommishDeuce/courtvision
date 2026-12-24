@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as directory from '../api/directory';
 import type { DirectoryPlayer, Suggestions } from '../api/directory';
@@ -60,5 +60,29 @@ describe('SiteHeader search sheet on phones', () => {
 
     expect(screen.getByTestId('location')).toHaveTextContent('/lab');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('SiteHeader menu on phones', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', memoryStorage());
+    window.innerWidth = 390;
+  });
+  afterEach(() => {
+    window.innerWidth = width;
+  });
+
+  it('lists every page, holds the theme setting, and closes on a choice', () => {
+    renderAt(<SiteHeader />, '/records');
+    expect(screen.queryByRole('link', { name: 'Matchup' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    const menu = screen.getByRole('dialog', { name: 'Menu' });
+    expect(within(menu).getAllByRole('link').map(a => a.getAttribute('href'))).toEqual(['/', '/versus', '/records', '/tournament', '/lab', '/about']);
+    expect(within(menu).getByRole('link', { name: 'Records' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(within(menu).getByRole('button', { name: 'Dark' }));
+    expect(within(menu).getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(menu).getByRole('link', { name: 'Matchup' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/versus');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

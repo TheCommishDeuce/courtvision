@@ -103,6 +103,18 @@ export function describeFilters(f: Filters, fallback: string, span?: [number, nu
   return parts.length ? parts.join(' · ') : fallback;
 }
 
+/** Every part of the filter spelled out, for a button that stands for all of them: "Clay, all levels, 2018–2026". */
+export function spellFilters(f: Filters, span: [number, number]): string {
+  const [from, to] = yearBounds(f);
+  const lo = from ?? span[0];
+  const hi = to ?? span[1];
+  return [
+    f.surface === 'All' ? 'All surfaces' : f.surface,
+    f.level === 'All Tour' ? 'tour level' : LEVELS[f.tour].find(l => l.value === f.level)?.summary || 'all levels',
+    lo === hi ? String(lo) : `${lo}–${hi}`,
+  ].join(', ');
+}
+
 /** Filters as the API's common query params. */
 export function toApiParams(f: Filters): {
   tour: Tour; surface?: string; level?: string; year_min?: number; year_max?: number;

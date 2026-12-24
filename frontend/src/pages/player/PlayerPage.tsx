@@ -9,16 +9,18 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { fetchSuggestions, resolvePlayer, type DirectoryPlayer } from '../../api/directory';
 import type { PlayerFilterParams } from '../../api/player';
 import FilterBar from '../../components/FilterBar';
+import PageStrip, { type StripItem } from '../../components/PageStrip';
 import SearchBox from '../../components/SearchBox';
 import { playerItem } from '../../components/searchItems';
 import { BlockError, SkeletonRows } from '../../components/States';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useFilters, type FilterKey } from '../../hooks/useFilters';
+import { useFilterPlace } from '../../hooks/useFilterPlace';
 import { countActive, describeFilters, LEVELS, toApiParams, type Filters, type Tour } from '../../lib/filters';
-import { record } from '../../lib/format';
+import { record, surname } from '../../lib/format';
 import CareerShape from './CareerShape';
 import { Milestones, RecentMatches, ServeReturn, TopN } from './Blocks';
-import { useFilteredSummary } from './data';
+import { fetchSurfaceRecords, useFilteredSummary } from './data';
 import Form from './Form';
 import Identity from './Identity';
 import Splits from './Splits';
@@ -26,6 +28,15 @@ import './player.css';
 
 const FILTER_KEYS: readonly FilterKey[] = ['surface', 'level', 'from', 'to'];
 const CURRENT_YEAR = new Date().getFullYear();
+const SECTIONS: StripItem[] = [
+  { id: 'form', label: 'Form' },
+  { id: 'topn', label: 'Ranked opponents' },
+  { id: 'splits', label: 'Splits' },
+  { id: 'shape', label: 'Career shape' },
+  { id: 'serve', label: 'Serve and return' },
+  { id: 'miles', label: 'Milestones' },
+  { id: 'matches', label: 'Recent matches' },
+];
 
 const asTour = (v: string | null): Tour | undefined => (v === 'M' || v === 'F' ? v : undefined);
 const statusOf = (e: unknown) => (e as { response?: { status?: number } } | null)?.response?.status;
@@ -74,13 +85,14 @@ function PlayerBody({ player, namesakes }: { player: DirectoryPlayer; namesakes:
   const defaults = useMemo<Filters>(() => ({ tour: player.tour, surface: 'All', level: 'All', from: null, to: null }), [player.tour]);
   const { filters, setFilters, resetFilters } = useFilters(defaults, FILTER_KEYS);
   const active = countActive(filters, defaults);
+  const { bar, panel, toFilters } = useFilterPlace();
   const api = toApiParams(filters);
   const params: PlayerFilterParams = useMemo(
     () => ({ player: player.name, tour: player.tour, surface: api.surface, level: api.level, year_min: api.year_min, year_max: api.year_max }),
     [player.name, player.tour, api.surface, api.level, api.year_min, api.year_max],
   );
   const filtered = useFilteredSummary(params, active > 0);
-  const surname = player.name.split(' ').slice(-1)[0];
+  const last = surname(player.name);
   const span: [number, number] = [player.first_year ?? 1968, player.last_year ?? CURRENT_YEAR];
   const summary = describeFilters(filters, `Whole career (${span[0]}–${span[1]})`, span);
   const scope = [
@@ -100,7 +112,7 @@ function PlayerBody({ player, namesakes }: { player: DirectoryPlayer; namesakes:
   return (
     <main className="cv-main">
       <Identity who={who} namesakes={namesakes} />
-      <div className="cv-filterbar--bleed" style={{ position: 'sticky', top: 0, zIndex: 30 }}>
+      <div ref={bar} className="cv-filterbar--bleed">
         <FilterBar
           value={filters}
           onChange={setFilters}
@@ -110,25 +122,28 @@ function PlayerBody({ player, namesakes }: { player: DirectoryPlayer; namesakes:
           detail={detail}
           yearMin={span[0]}
           yearMax={span[1]}
+          preview={{ key: `${player.tour}:${player.name}`, load: f => fetchSurfaceRecords(who, f) }}
+          panel={panel}
         />
       </div>
+      {!empty && <PageStrip items={SECTIONS} filter={{ summary, onOpen: toFilters }} />}
       {filtered.isError && <div style={{ marginTop: 20 }}><BlockError message="The filtered record didn’t load." onRetry={() => filtered.refetch()} /></div>}
       {empty ? (
         <section className="cv-empty" style={{ borderBottom: '1px solid var(--line)' }}>
           <h2 className="cv-h2">No matches for {summary}</h2>
           <p>{emptyWhy} Every filtered block on this page is empty; the milestones below are career figures.</p>
-          <button type="button" className="cv-btn cv-btn--primary" onClick={resetFilters}>Reset filters</button>
+          <button type="button" className="cv-btn cv-btn--primary" onClick={resetFilters}>Clear filters</button>
         </section>
       ) : (
         <>
-          <Form params={params} surname={surname} scope={scope} />
+          <Form params={params} surname={last} scope={scope} />
+          <TopN params={params} surname={last} scope={summary} />
+          <Splits params={params} surname={last} scope={summary} />
           <CareerShape who={who} params={params} filters={filters} scope={scope} />
-          <TopN params={params} surname={surname} scope={summary} />
-          <Splits params={params} surname={surname} scope={summary} />
           <ServeReturn who={who} params={params} scope={summary} />
         </>
       )}
-      <Milestones who={who} surname={surname} />
+      <Milestones who={who} surname={last} />
       {!empty && <RecentMatches who={who} params={params} filters={filters} scope={summary} />}
     </main>
   );

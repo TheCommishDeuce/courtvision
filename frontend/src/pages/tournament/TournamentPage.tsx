@@ -1,30 +1,42 @@
 /**
  * Tournament: /tournament (browse) and /tournament/:slug/:year (one edition).
  * Brief 03-screens/tournament.md; prototype/Tournament.dc.html.
- * URL state: ?tour=M|F, ?qualifying=1, ?round=QF.
+ * URL state: ?tour=M|F, ?qualifying=1, ?round=QF, and ?start=2024-01-01 when a
+ * year has several editions.
  */
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { CSSProperties } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { get } from '../../api/http';
-import type { DrawStrengthRow, RecentChampion, TournamentRecap, TournamentStatsLeader } from '../../types/tennis';
+import type {
+  DrawStrengthRow, RecentChampion, TournamentMatchRow, TournamentRecap, TournamentStatsLeader,
+} from '../../types/tennis';
 import { resolveTournament } from '../../api/directory';
-import MatchList from '../../components/MatchRow';
+import CopyButton from '../../components/CopyButton';
+import PageStrip, { type StripItem } from '../../components/PageStrip';
 import SearchBox from '../../components/SearchBox';
 import Section from '../../components/Section';
+import Select from '../../components/Select';
+import SetCells from '../../components/SetCells';
 import { BlockError, EmptyState, Skeleton, SkeletonRows } from '../../components/States';
 import { SurfaceTag, TourTag } from '../../components/Tags';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import type { Tour } from '../../lib/filters';
-import { fmtDate, fmtDayMonth, fmtDuration, fmtInt, fmtRankParen, roundName, tourLabel } from '../../lib/format';
-import { fromWinnerLoser } from '../../lib/matches';
+import { fmtDate, fmtDayMonth, fmtDuration, fmtInt, fmtRankParen, tourLabel } from '../../lib/format';
+import { parseScore, scoreNote } from '../../lib/score';
 import { playerPath, tournamentPath } from '../../lib/slug';
-import { championPath, isQualifying, nearestYears, roundTabs } from '../../lib/tournament';
+import { buildDraw, isQualifying, nearestYears, openingRound, startingOn, startsOf } from '../../lib/tournament';
 import NotFoundPage from '../NotFoundPage';
+import { DrawMap, RoundList } from './Draw';
 import './tournament.css';
 
 const asTour = (v: string | null): Tour | undefined => (v === 'M' || v === 'F' ? v : undefined);
 const statusOf = (e: unknown) => (e as { response?: { status?: number } } | null)?.response?.status;
-const lastName = (n: string) => n.split(' ').slice(-1)[0];
+const SECTIONS: StripItem[] = [
+  { id: 'draw', label: 'The draw' },
+  { id: 'story', label: 'Storylines' },
+  { id: 'lead', label: 'Stat leaders' },
+];
 
 /** Patch the query string in place (replace, not push). */
 function useQueryState() {
@@ -209,6 +221,27 @@ function StatLeaders({ recap, scope }: { recap: TournamentRecap; scope: string }
   );
 }
 
+function FinalScore({ m }: { m: TournamentMatchRow }) {
+  const { sets, ending } = parseScore(m.score);
+  const player = (side: 'winner' | 'loser') => (
+    <span className="tn-final-name">
+      <Link to={playerPath(m[`${side}_name`])} className={side === 'winner' ? 'tn-final-winner' : undefined}>{m[`${side}_name`]}</Link>{' '}
+      <span className="tn-final-rank">{fmtRankParen(m[`${side}_rank`])}</span>
+    </span>
+  );
+  return (
+    <div className="tn-final-score" style={{ '--n': Math.max(1, sets.length) } as CSSProperties}>
+      {player('winner')}
+      <SetCells sets={sets} side="winner" />
+      <span className="tn-final-time">{[scoreNote(m.score) || ending, m.time && fmtDuration(m.time)].filter(Boolean).join(' · ')}</span>
+      <span className="cv-visually-hidden"> beat </span>
+      {player('loser')}
+      <SetCells sets={sets} side="loser" />
+      <span className="cv-visually-hidden"> {m.score}</span>
+    </div>
+  );
+}
+
 function Edition({ name, tour, year, years, tours }: { name: string; tour: Tour; year: number; years: number[]; tours: Tour[] }) {
   useDocumentTitle(`${name} ${year}`);
   const navigate = useNavigate();
@@ -217,10 +250,13 @@ function Edition({ name, tour, year, years, tours }: { name: string; tour: Tour;
   const recapQ = useQuery({
     queryKey: ['recap', name, year, tour, showQ],
     queryFn: () => get<TournamentRecap>('/tournament/recap', { tournament: name, year, tour, main_draw_only: !showQ }),
+    // Showing qualifying must not collapse the page under the reader.
+    placeholderData: keepPreviousData,
   });
   const strengthQ = useQuery({
     queryKey: ['draw-strength', name, year, tour, showQ],
     queryFn: () => get<DrawStrengthRow[]>('/tournament/draw-strength', { tournament: name, year, tour, main_draw_only: !showQ }),
+    placeholderData: keepPreviousData,
   });
   const held = years.includes(year);
   const idx = years.indexOf(year);
@@ -229,22 +265,28 @@ function Edition({ name, tour, year, years, tours }: { name: string; tour: Tour;
   const goYear = (y: number) => navigate(tournamentPath(name, y, tour) + (showQ ? '&qualifying=1' : ''));
 
   const recap = recapQ.data;
-  const groups = recap?.matches_by_round ?? [];
-  const final = groups.find(g => g.round === 'F')?.matches[0];
+  const starts = startsOf(recap?.matches_by_round ?? []);
+  const asked = params.get('start') ?? '';
+  // Undefined when the year has one edition, as nearly all do.
+  const start = starts.includes(asked) ? asked : starts.at(0);
+  const groups = recap ? (start ? startingOn(recap.matches_by_round, start) : recap.matches_by_round) : [];
+  const draw = buildDraw(groups, showQ);
+  const final = draw.final;
   const champion = final?.winner_name;
-  const tabs = roundTabs(groups, showQ);
+  // Everything that can be listed, latest round first.
+  const lists = final ? [{ round: 'F', cells: null, matches: [final] }, ...draw.rounds] : draw.rounds;
+  const opening = openingRound(draw.rounds) ?? lists.at(0)?.round;
   const round = params.get('round');
-  const current = round && tabs.includes(round) ? round : tabs[0];
-  const path = champion ? championPath(groups, champion) : [];
-  const matches = (groups.find(g => g.round === current)?.matches ?? []).map(r => fromWinnerLoser(
-    { ...r, date: r.date ?? recap?.meta.date ?? '', tournament: name, tour, year, surface: recap?.meta.surface },
-    undefined,
-    champion && r.winner_name === champion ? { mark: { glyph: '◆', label: `${champion}’s match` } } : undefined,
-  ));
-  const qCount = recap?.meta.qualifying_matches ?? 0;
-  const scope = showQ
-    ? 'Main draw and qualifying · qualifiers who played extra rounds can top the counting lists'
-    : 'Main draw only · rates need 2+ matches with point data';
+  const current = lists.some(r => r.round === round) ? round! : opening;
+  const pick = (r: string) => set({ round: r === opening ? null : r });
+  const total = groups.reduce((n, g) => n + g.matches.length, 0);
+  const qCount = groups.reduce((n, g) => n + (isQualifying(g.round) ? g.matches.length : 0), 0);
+  const scope = [
+    showQ
+      ? 'Main draw and qualifying · qualifiers who played extra rounds can top the counting lists'
+      : 'Main draw only · rates need 2+ matches with point data',
+    start && `the ${starts.length} editions of ${year} together`,
+  ].filter(Boolean).join(' · ');
 
   return (
     <main className="cv-main">
@@ -270,26 +312,24 @@ function Edition({ name, tour, year, years, tours }: { name: string; tour: Tour;
           {recap?.meta.level_name && <span>{recap.meta.level_name}</span>}
           {recap?.meta.surface && <SurfaceTag surface={recap.meta.surface} />}
           {recap && held && recap.meta.total_matches > 0 && (
-            <span>Starts {fmtDate(recap.meta.date)} · {recap.meta.main_draw_matches ?? recap.meta.total_matches} main-draw matches</span>
+            <span className="tn-began">
+              Starts {start ? (
+                <Select
+                  label="Edition" value={start} options={starts.map(d => ({ value: d, label: fmtDate(d) }))}
+                  onChange={d => set({ start: d === starts[0] ? null : d, round: null })}
+                />
+              ) : fmtDate(recap.meta.date)} · {fmtInt(total - qCount)} main-draw {total - qCount === 1 ? 'match' : 'matches'}
+            </span>
           )}
         </div>
         <h1 className="tn-title">{name} {year}</h1>
         {final && (
           <div className="tn-final">
             <div className="cv-eyebrow">Final</div>
-            <div className="tn-final-line">
-              <span className="tn-final-names">
-                <Link to={playerPath(final.winner_name)}>{final.winner_name}</Link>{' '}
-                <span className="tn-final-rank">{fmtRankParen(final.winner_rank)}</span>{' '}
-                <span style={{ fontWeight: 400, color: 'var(--ink2)' }}>d.</span>{' '}
-                <Link to={playerPath(final.loser_name)} style={{ fontWeight: 600 }}>{final.loser_name}</Link>{' '}
-                <span className="tn-final-rank">{fmtRankParen(final.loser_rank)}</span>
-              </span>
-              <span className="tn-final-score">{final.score}</span>
-              {final.time ? <span className="cv-muted" style={{ fontSize: 14 }}>{fmtDuration(final.time)}</span> : null}
-            </div>
+            <FinalScore m={final} />
           </div>
         )}
+        {held && recap && <div className="tn-actions"><CopyButton /><CopyButton what="citation" /></div>}
       </section>
 
       {!held && (
@@ -311,48 +351,23 @@ function Edition({ name, tour, year, years, tours }: { name: string; tour: Tour;
       {held && recapQ.isError && <BlockError message="This recap didn’t load." onRetry={() => recapQ.refetch()} />}
       {held && recap && (
         <>
-          <Section id="draw" title="The draw" question={champion ? `Round by round. ${lastName(champion)}’s matches are marked ◆.` : 'Round by round.'} first
+          <PageStrip items={SECTIONS} />
+          <Section
+            id="draw" title="The draw" first
+            question={draw.rounds.some(r => r.cells) ? 'Who came through whose section? Choose a round to list its matches.' : 'Choose a round to list its matches.'}
             note={qCount > 0 ? (
               <label className="tn-check">
                 <input type="checkbox" checked={showQ} onChange={e => set({ qualifying: e.target.checked ? '1' : null, round: null })} />
-                Show qualifying ({qCount} matches)
+                Show qualifying ({fmtInt(qCount)} {qCount === 1 ? 'match' : 'matches'})
               </label>
             ) : undefined}
           >
-            {champion && path.length > 0 && (
-              <div className="tn-path">
-                <span style={{ fontWeight: 700 }}>{lastName(champion)}’s path</span>
-                <span className="tn-path-steps">
-                  {path.map(p => (
-                    <button key={p.round} type="button" onClick={() => set({ round: p.round })}>
-                      <span className="cv-mono cv-muted">{p.round}</span> d. {lastName(p.opponent)}
-                    </button>
-                  ))}
-                </span>
-              </div>
-            )}
-            <div role="tablist" aria-label="Round" className="tn-tabs">
-              {tabs.map(r => (
-                <button
-                  key={r}
-                  type="button"
-                  role="tab"
-                  aria-selected={r === current}
-                  title={roundName(r)}
-                  className="tn-tab"
-                  onClick={() => set({ round: r === tabs[0] ? null : r })}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
+            {draw.rounds.length > 0 && <DrawMap draw={draw} current={current} onPick={pick} />}
             {current && (
-              <div role="tabpanel" aria-label={roundName(current)}>
-                <p style={{ margin: '8px 0 6px', fontSize: 15, fontWeight: 600 }}>
-                  {roundName(current)} <span className="cv-muted" style={{ fontWeight: 400, fontSize: 14 }}>· {matches.length} match{matches.length === 1 ? '' : 'es'}{isQualifying(current) ? ' · qualifying' : ''}</span>
-                </p>
-                <MatchList matches={matches} />
-              </div>
+              <RoundList
+                rounds={lists} current={current} champion={champion} onPick={pick}
+                event={{ date: start ?? recap.meta.date, tournament: name, tour, year, surface: recap.meta.surface }}
+              />
             )}
           </Section>
           {strengthQ.isError

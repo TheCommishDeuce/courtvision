@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countActive, describeFilters, filterSchema, LEVELS, toApiParams, type Filters } from './filters';
+import { countActive, describeFilters, filterSchema, LEVELS, spellFilters, toApiParams, type Filters } from './filters';
 
 const career: Filters = { tour: 'M', surface: 'All', level: 'All', from: null, to: null };
 
@@ -38,5 +38,14 @@ describe('filters', () => {
     expect(LEVELS.M.map(l => l.value)).toContain('ATP 250/500');
     expect(LEVELS.F.map(l => l.value)).toContain('WTA 250');
     expect(LEVELS.M.map(l => l.value)).not.toContain('WTA 250');
+  });
+});
+
+describe('spellFilters', () => {
+  it('names every part, for a button that stands for all of them', () => {
+    const all: Filters = { tour: 'M', surface: 'All', level: 'All', from: null, to: null };
+    expect(spellFilters(all, [2018, 2026])).toBe('All surfaces, all levels, 2018–2026');
+    expect(spellFilters({ ...all, surface: 'Clay', level: 'Grand Slam', from: 2024, to: 2024 }, [2018, 2026])).toMatch(/^Clay, .+, 2024$/);
+    expect(spellFilters({ ...all, level: 'All Tour' }, [2018, 2026])).toBe('All surfaces, tour level, 2018–2026');
   });
 });

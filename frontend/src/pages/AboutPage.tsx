@@ -16,7 +16,7 @@ const CAVEATS: [string, string][] = [
 const TERMS: [string, string][] = [
   ['Tour level', 'Every main-tour event, main draw only. Excludes Challenger and ITF.'],
   ['Rank', 'The official ranking at the time of the match. Lower is better.'],
-  ['Upset', 'The winner was ranked lower than the loser. Only defined when both ranks are known.'],
+  ['Upset', 'In match lists, UPSET marks a winner whose rank number was at least double the loser’s, and 20 or more higher. Records counts every win over a better-ranked player. Only defined when both ranks are known.'],
   ['Retirement / walkover', 'Retirements (RET) count in records. Walkovers (W/O) were never played and are excluded.'],
   ['Deciding set', 'The 3rd set in best-of-3, the 5th in best-of-5.'],
   ['Bagel / breadstick', 'A 6–0 / 6–1 set. “Given” means won by the player; “received” means lost.'],

@@ -4,7 +4,8 @@
  * sorted by that column. Adding a board is one entry in BOARDS.
  */
 import { MIN_COUNT_MATCHES, MIN_RATE_MATCHES } from './constants';
-import { fmtDate, fmtInt, fmtPct } from './format';
+import { fmtDate, fmtInt, fmtPct, surname } from './format';
+import { shortNames } from './versus';
 
 export type SourceId = 'activity' | 'serve' | 'return' | 'streaks' | 'draw';
 export type Fmt = 'count' | 'pct' | 'rank' | 'year' | 'text' | 'date';
@@ -134,6 +135,13 @@ export function formatValue(v: unknown, fmt: Fmt): string {
   if (fmt === 'rank') return `#${n % 1 ? n.toFixed(1) : n}`;
   if (fmt === 'year') return String(Math.round(n));
   return fmtInt(n);
+}
+
+/** Who holds the best value of a sorted board: "Jannik Sinner", "Sinner and Fritz", "Sinner and 4 more". */
+export function leaders(rows: readonly Row[], key: string): string {
+  const names = [...new Set(rows.filter(r => r[key] === rows[0]?.[key]).map(r => r.player_name))];
+  if (names.length < 2) return names[0] ?? '';
+  return names.length === 2 ? shortNames(names[0], names[1]).join(' and ') : `${surname(names[0])} and ${names.length - 1} more`;
 }
 
 /** Streak and draw rows are per run / per event; the detail says which. */

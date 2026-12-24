@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from '../../api/http';
 // Real API responses captured for the design brief (Jannik Sinner, career).
 import playerRaw from '../../../../docs/design-brief/samples/player.json?raw';
@@ -63,7 +63,16 @@ function renderPlayer(path: string) {
   );
 }
 
+function setWidth(w: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+  window.dispatchEvent(new Event('resize'));
+}
+
 describe('PlayerPage', () => {
+  afterEach(() => {
+    setWidth(1024);
+    vi.restoreAllMocks();
+  });
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage());
     vi.mocked(get).mockReset();
@@ -98,11 +107,76 @@ describe('PlayerPage', () => {
   it('opens a split to its matches and the Lab', async () => {
     mockApi();
     renderPlayer('/player/jannik-sinner');
-    const toggle = await screen.findByRole('button', { name: 'Show matches after losing the 1st set' });
+    const toggle = await screen.findByRole('button', { name: 'Matches after losing the 1st set' });
     fireEvent.click(toggle);
-    const foot = await screen.findByText(/Latest 3 of 137 matches in this split/);
-    expect(within(foot.parentElement!).getByRole('link', { name: 'Open in Lab →' })).toHaveAttribute('href', '/lab?sql=SELECT%201');
+    expect(await screen.findByText(/Latest 3 of 137 matches in this split/)).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Lab: after losing the 1st set' })).toHaveAttribute('href', '/lab?sql=SELECT%201');
     expect(get).toHaveBeenCalledWith('/search/relational', expect.objectContaining({ player: 'Jannik Sinner', tour: 'M', situation: 'lost_first', limit: 10 }));
+  });
+
+  it('orders the sections and links to them from the strip', async () => {
+    mockApi();
+    renderPlayer('/player/jannik-sinner');
+    const strip = await screen.findByRole('navigation', { name: 'On this page' });
+    const links = within(strip).getAllByRole('link');
+    expect(links.map(a => a.textContent)).toEqual([
+      'Form', 'Ranked opponents', 'Splits', 'Career shape', 'Serve and return', 'Milestones', 'Recent matches',
+    ]);
+    const ids = links.map(a => a.getAttribute('href')!.slice(1));
+    expect([...document.querySelectorAll('.cv-page-section')].map(e => e.id)).toEqual(ids);
+    // The filters live in the URL, so following a section link must leave it alone.
+    fireEvent.click(links[2]);
+    expect(document.getElementById('splits')).toHaveFocus();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/player\/jannik-sinner$/);
+  });
+
+  it('dates the tournaments of a player who stopped long ago', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2029-01-01'));
+    mockApi();
+    renderPlayer('/player/jannik-sinner');
+    expect(await screen.findByRole('heading', { name: 'Tournaments, 52 weeks to 25 May 2026' })).toBeInTheDocument();
+  });
+
+  it('shows the year’s tournaments and how far each one went', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-06-15'));
+    mockApi();
+    setWidth(1280);
+    const { container } = renderPlayer('/player/jannik-sinner');
+    expect(await screen.findByRole('heading', { name: 'Tournaments, last 52 weeks' })).toBeInTheDocument();
+    const events = [...container.querySelectorAll('.pl-runs > li')];
+    const blocks = container.querySelectorAll('.pl-runs .pl-run-blocks > i');
+    expect(blocks).toHaveLength(20);
+    expect(screen.getByText(`${events.length} played · 4 won`)).toBeInTheDocument();
+    const paris = events.at(-1)!;
+    expect(within(paris as HTMLElement).getByRole('link', { name: 'Roland Garros' })).toHaveAttribute('href', '/tournament/roland-garros/2026?tour=M');
+  });
+
+  it('groups recent matches under their tournament, whole tournaments first', async () => {
+    mockApi();
+    const { container } = renderPlayer('/player/jannik-sinner');
+    const all = await screen.findByRole('button', { name: 'Show all 20 matches' });
+    const matches = () => container.querySelectorAll('#matches .cv-match').length;
+    const before = matches();
+    expect(before).toBeGreaterThanOrEqual(8);
+    expect(before).toBeLessThan(20);
+    const latest = screen.getByRole('region', { name: 'Roland Garros 2026' });
+    expect(within(latest).getByText('Starts 25 May 2026')).toBeInTheDocument();
+    fireEvent.click(all);
+    expect(matches()).toBe(20);
+  });
+
+  it('opens the filter panel on phones with the record on each surface', async () => {
+    mockApi();
+    setWidth(390);
+    renderPlayer('/player/jannik-sinner');
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters: All surfaces, all levels, 2018–2026' }));
+    const panel = screen.getByRole('dialog', { name: 'Filters' });
+    expect(await within(panel).findByText('108–40 · 73.0%')).toBeInTheDocument();
+    expect(within(panel).getByRole('radio', { name: /Carpet/ })).toBeDisabled();
+    fireEvent.click(within(panel).getByRole('radio', { name: /Clay/ }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Show 148 matches' }));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?surface=Clay'));
   });
 
   it('sends filters to the filtered blocks and keeps tour out of the URL', async () => {
@@ -119,7 +193,7 @@ describe('PlayerPage', () => {
     expect(await screen.findByText('Jannik Sinner has never played a match on carpet.', { exact: false })).toBeInTheDocument();
     expect(screen.queryByText('Splits')).toBeNull();
     expect(screen.getByText('Milestones')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reset filters' }).at(-1)!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' }).at(-1)!);
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/player\/jannik-sinner$/));
   });
 

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PlayerFilterParams, SplitRow } from '../../api/player';
 import MatchList from '../../components/MatchRow';
+import { Chevron } from '../../components/Icons';
 import Section from '../../components/Section';
 import { BlockError, Skeleton, SkeletonRows } from '../../components/States';
 import { fmtPct, LOW_SAMPLE } from '../../lib/format';
@@ -32,14 +33,13 @@ function SplitMatches({ params, row }: { params: PlayerFilterParams; row: SplitR
       {q.isPending && <SkeletonRows rows={3} />}
       {q.isError && <BlockError message="These matches didn’t load." onRetry={() => q.refetch()} />}
       {q.data && q.data.matches.length > 0 && <MatchList matches={q.data.matches.map(fromRelationalRow)} showHeader={false} />}
-      <div className="pl-split-foot">
-        <span className="cv-muted">
-          {q.data && q.data.matches.length > 0
+      {q.data && (
+        <p className="pl-split-foot">
+          {q.data.matches.length > 0
             ? `Latest ${q.data.matches.length} of ${row.summary.total} matches in this split`
-            : q.data ? 'No matches in this split.' : ''}
-        </span>
-        <Link to={labHref(row.lab_sql)} style={{ fontWeight: 600 }}>Open in Lab →</Link>
-      </div>
+            : 'No matches in this split.'}
+        </p>
+      )}
     </div>
   );
 }
@@ -48,14 +48,13 @@ export default function Splits({ params, surname, scope }: { params: PlayerFilte
   const q = useSplits(params);
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <Section id="splits" title="Splits" question={`How does ${surname} do in specific situations? Open a row for the matches behind it.`} note={scope}>
+    <Section id="splits" title="Splits" question={`How does ${surname} do in specific situations?`} note={scope}>
       {q.isPending && <Skeleton><div className="cv-block-skel" style={{ height: 520 }} /></Skeleton>}
       {q.isError && <BlockError message="Splits didn’t load. Other blocks are unaffected." onRetry={() => q.refetch()} />}
       {q.data && (
         <>
-          <div className="pl-splits-head" aria-hidden="true">
-            <span style={{ flex: '1 1 240px' }} />
-            <div className="pl-split-cells"><span>Career</span><span>Last 5 years</span><span>Last 52 weeks</span><span /></div>
+          <div className="pl-split-row pl-split-row--head" aria-hidden="true">
+            <span /><span>Career</span><span>Last 5 years</span><span>Last 52 weeks</span><span />
           </div>
           {q.data.groups.map(g => (
             <div key={g.id} role="group" aria-label={g.title}>
@@ -63,28 +62,20 @@ export default function Splits({ params, surname, scope }: { params: PlayerFilte
               {g.rows.map(row => {
                 const isOpen = open === row.id;
                 const s = row.summary;
-                const toggle = () => setOpen(isOpen ? null : row.id);
+                const label = row.label.toLowerCase();
                 return (
                   <div key={row.id} className="pl-split">
-                    <div className="pl-split-main" onClick={toggle}>
+                    <div className="pl-split-row">
                       <span className="pl-split-label">{row.label}</span>
-                      <div className="pl-split-cells">
-                        <SplitCell wins={s.wins} losses={s.losses} pct={s.win_pct} />
-                        <SplitCell wins={s.y5_wins} losses={s.y5_losses} pct={s.y5_win_pct} />
-                        <SplitCell wins={s.w52_wins} losses={s.w52_losses} pct={s.w52_win_pct} />
-                        <button
-                          type="button"
-                          className="pl-icon-toggle"
-                          aria-expanded={isOpen}
-                          aria-label={`${isOpen ? 'Hide' : 'Show'} matches ${row.label.toLowerCase()}`}
-                          onClick={e => {
-                            e.stopPropagation();
-                            toggle();
-                          }}
-                        >
-                          {isOpen ? '▲' : '▼'}
+                      <SplitCell wins={s.wins} losses={s.losses} pct={s.win_pct} />
+                      <SplitCell wins={s.y5_wins} losses={s.y5_losses} pct={s.y5_win_pct} />
+                      <SplitCell wins={s.w52_wins} losses={s.w52_losses} pct={s.w52_win_pct} />
+                      <span className="pl-split-links">
+                        <button type="button" aria-expanded={isOpen} aria-label={`Matches ${label}`} onClick={() => setOpen(isOpen ? null : row.id)}>
+                          Matches <Chevron />
                         </button>
-                      </div>
+                        <Link to={labHref(row.lab_sql)} aria-label={`Lab: ${label}`}>Lab</Link>
+                      </span>
                     </div>
                     {isOpen && <SplitMatches params={params} row={row} />}
                   </div>

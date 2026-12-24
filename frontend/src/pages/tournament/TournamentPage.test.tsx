@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from '../../api/http';
@@ -48,6 +48,8 @@ function renderAt(path: string) {
   );
 }
 
+const mapRounds = () => screen.getAllByRole('button', { name: /: list \d+ match/ }).map(b => b.getAttribute('aria-label')!.split(':')[0]);
+
 describe('TournamentPage', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage());
@@ -62,33 +64,80 @@ describe('TournamentPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/tournament?tour=F');
   });
 
-  it('shows the edition: final, draw with the champion’s path, storylines, leaders', async () => {
+  it('shows the edition: final, draw map, storylines, leaders', async () => {
     mockApi();
     renderAt('/tournament/wimbledon/2025?tour=M');
     expect(await screen.findByRole('heading', { level: 1, name: 'Wimbledon 2025' })).toBeInTheDocument();
     expect(await screen.findByText('Final', { selector: '.cv-eyebrow' })).toBeInTheDocument();
+    expect(screen.getByText('4-6 6-4 6-4 6-4', { selector: '.tn-final-score span' })).toBeInTheDocument();
+    expect(mapRounds()).toEqual(['Semifinal', 'Quarterfinal', 'Round of 16', 'Round of 32', 'Round of 64', 'Round of 128']);
     expect(screen.getByText(/Sinner’s path/)).toBeInTheDocument();
-    expect(screen.getAllByRole('tab').map(t => t.textContent)).toEqual(['F', 'SF', 'QF', 'R16', 'R32', 'R64', 'R128']);
-    expect(screen.getByLabelText('Jannik Sinner’s match')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Round of 16 · 8 matches' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Jannik Sinner’s match' })).toBeInTheDocument();
     expect(screen.getByText('Biggest upsets')).toBeInTheDocument();
-    expect(screen.getByText('Stat leaders')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Stat leaders' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy citation' })).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/tournament/recap', expect.objectContaining({ main_draw_only: true }));
   });
 
-  it('opens a round from the path and keeps it in the URL', async () => {
+  it('lists the round picked in the map, and keeps it in the URL', async () => {
     mockApi();
     renderAt('/tournament/wimbledon/2025?tour=M');
-    const path = await screen.findByText(/Sinner’s path/);
-    fireEvent.click(within(path.parentElement!).getAllByRole('button')[0]);
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/round=R(128|64)/));
+    const row = await screen.findByRole('button', { name: 'Quarterfinal: list 4 matches' });
+    expect(row).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(row);
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('location')).toHaveTextContent('round=QF');
+    expect(screen.getByRole('heading', { name: 'Quarterfinal · 4 matches' })).toBeInTheDocument();
   });
 
-  it('adds qualifying rounds and recomputes the lists with them', async () => {
+  it('steps through the rounds up to the final, keeping the focus', async () => {
+    mockApi();
+    renderAt('/tournament/wimbledon/2025?tour=M&round=SF');
+    const next = await screen.findByRole('button', { name: 'Next round: Final' });
+    next.focus();
+    fireEvent.click(next);
+    expect(screen.getByRole('heading', { name: 'Final · 1 match' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Next round/ })).toBeNull();
+    const back = screen.getByRole('button', { name: 'Previous round: Semifinal' });
+    expect(back).toHaveFocus();
+    fireEvent.click(back);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous round: Quarterfinal' }));
+    expect(screen.getByRole('button', { name: 'Previous round: Round of 16' })).toHaveFocus();
+  });
+
+  it('adds qualifying rounds, recomputes the lists, and returns to the main draw', async () => {
     mockApi();
     renderAt('/tournament/wimbledon/2025?tour=M');
-    fireEvent.click(await screen.findByRole('checkbox', { name: /Show qualifying \(112 matches\)/ }));
-    await waitFor(() => expect(screen.getAllByRole('tab').map(t => t.textContent)).toContain('Q1'));
+    const box = () => screen.getByRole('checkbox', { name: /Show qualifying \(48 matches\)/ });
+    await screen.findByText(/Show qualifying/);
+    fireEvent.click(box());
+    fireEvent.click(await screen.findByRole('button', { name: 'Qualifying round 1: list 16 matches' }));
+    expect(screen.getByRole('heading', { name: 'Qualifying round 1 · 16 matches · qualifying' })).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/tournament/recap', expect.objectContaining({ main_draw_only: false }));
+    fireEvent.click(box());
+    expect(mapRounds()).not.toContain('Qualifying round 1');
+    expect(screen.getByRole('heading', { name: 'Round of 16 · 8 matches' })).toBeInTheDocument();
+  });
+
+  it('tells apart two editions in one year', async () => {
+    mockApi();
+    const inner = vi.mocked(get).getMockImplementation()!;
+    const played = (matches: object[], date: string, more = {}) => matches.map(m => ({ ...m, date: `${date}T00:00:00`, ...more }));
+    const both = RECAP.matches_by_round
+      .filter((g: { round: string }) => g.round === 'F' || g.round === 'SF')
+      .map((g: { round: string; matches: object[] }) => ({
+        ...g, matches: [...played(g.matches, '2025-06-30'), ...played(g.matches, '2025-12-29', { winner_name: 'Late Winner' })],
+      }));
+    vi.mocked(get).mockImplementation(async (path, params) =>
+      path === '/tournament/recap' ? { ...RECAP, matches_by_round: both } : inner(path, params));
+    renderAt('/tournament/wimbledon/2025?tour=M');
+    const pick = await screen.findByRole('combobox', { name: 'Edition' });
+    expect(within(pick).getAllByRole('option').map(o => o.textContent)).toEqual(['29 Dec 2025', '30 Jun 2025']);
+    expect(document.querySelector('.tn-final-winner')).toHaveTextContent('Late Winner');
+    fireEvent.change(pick, { target: { value: '2025-06-30' } });
+    expect(document.querySelector('.tn-final-winner')).toHaveTextContent('Jannik Sinner');
+    expect(screen.getByTestId('location')).toHaveTextContent('start=2025-06-30');
   });
 
   it('offers the nearest editions for a year that wasn’t held', async () => {
