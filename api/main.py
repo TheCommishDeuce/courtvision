@@ -52,6 +52,7 @@ ALLOWED_ORIGINS = _load_allowed_origins()
 app.add_middleware(
     DashboardAccessMiddleware,
     allowed_origins=ALLOWED_ORIGINS,
+    app_key=os.getenv("COURTVISION_APP_KEY"),
 )
 app.add_middleware(
     CORSMiddleware,
