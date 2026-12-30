@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import api.main
+from api.dashboard_access import DashboardAccessMiddleware
 from api.main import app
 
 client = TestClient(app)
@@ -81,3 +84,49 @@ def test_health_failure_does_not_expose_exception(monkeypatch) -> None:
     assert response.status_code == 503
     assert response.json() == {"detail": "Service unavailable"}
     assert "/secret/database/path" not in response.text
+
+
+APP_KEY = "0123456789abcdef0123456789abcdef"
+
+
+def _with_app_key(app_key: str | None) -> TestClient:
+    gated = FastAPI()
+    gated.add_middleware(DashboardAccessMiddleware, allowed_origins=("http://localhost:5173",), app_key=app_key)
+
+    @gated.api_route("/{path:path}", methods=["GET", "POST"])
+    def anything(path: str) -> dict[str, str]:
+        return {"path": path}
+
+    return TestClient(gated)
+
+
+def test_app_key_opens_player_h2h_and_directory_routes() -> None:
+    app_client = _with_app_key(APP_KEY)
+    for path in ("/api/player/summary", "/api/h2h", "/api/directory/players/jannik-sinner"):
+        assert app_client.get(path, headers={"X-CourtVision-Key": APP_KEY}).status_code == 200, path
+
+
+def test_app_key_opens_nothing_else() -> None:
+    app_client = _with_app_key(APP_KEY)
+    headers = {"X-CourtVision-Key": APP_KEY}
+    for path in ("/api/query", "/api/query/schema", "/api/search/matches", "/api/leaders/wins", "/api/meta/players"):
+        assert app_client.get(path, headers=headers).status_code == 403, path
+    assert app_client.post("/api/player/summary", headers=headers).status_code == 403
+
+
+def test_wrong_or_unconfigured_app_key_is_rejected() -> None:
+    path = "/api/player/summary"
+    assert _with_app_key(APP_KEY).get(path, headers={"X-CourtVision-Key": APP_KEY[:-1]}).status_code == 403
+    assert _with_app_key(APP_KEY).get(path, headers={"X-CourtVision-Key": ""}).status_code == 403
+    assert _with_app_key(APP_KEY).get(path, headers={"X-CourtVision-Key": "\u00e9".encode("latin-1")}).status_code == 403
+    for unset in (None, ""):
+        assert _with_app_key(unset).get(path, headers={"X-CourtVision-Key": ""}).status_code == 403
+
+
+def test_dashboard_still_works_beside_an_app_key() -> None:
+    assert _with_app_key(APP_KEY).get("/api/leaders/wins", headers=DASHBOARD_HEADERS).status_code == 200
+
+
+def test_short_app_key_is_refused() -> None:
+    with pytest.raises(ValueError):
+        DashboardAccessMiddleware(app, allowed_origins=(), app_key="short")
